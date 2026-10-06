@@ -53,6 +53,84 @@ function syncAppointmentsFromCalendar(e, timeoutMs) {
   });
 }
 
+function isQuietHours_(date) {
+  try {
+    const tz = Session.getScriptTimeZone() || 'Europe/Rome';
+    const hour = Number(Utilities.formatDate(date || new Date(), tz, 'HH'));
+    return hour >= 22 || hour < 7;
+  } catch (e) {
+    return false;
+  }
+}
+
+function deleteRowsBatch_(sheet, rowIndices) {
+  if (!sheet || !rowIndices || rowIndices.length === 0) return;
+  const sorted = [...new Set(rowIndices)].sort((a, b) => b - a);
+
+  let currentStart = sorted[0];
+  let currentCount = 1;
+
+  for (let i = 1; i < sorted.length; i++) {
+    if (sorted[i] === currentStart - currentCount) {
+      currentCount++;
+    } else {
+      if (typeof sheet.deleteRows === 'function' && currentCount > 1) {
+        sheet.deleteRows(currentStart - currentCount + 1, currentCount);
+      } else {
+        for (let r = 0; r < currentCount; r++) {
+          sheet.deleteRow(currentStart - r);
+        }
+      }
+      currentStart = sorted[i];
+      currentCount = 1;
+    }
+  }
+  if (typeof sheet.deleteRows === 'function' && currentCount > 1) {
+    sheet.deleteRows(currentStart - currentCount + 1, currentCount);
+  } else {
+    for (let r = 0; r < currentCount; r++) {
+      sheet.deleteRow(currentStart - r);
+    }
+  }
+}
+
+function sortCacheRowsInMemory_(rows) {
+  if (!rows || rows.length <= 2) return rows;
+  const header = rows[0];
+  const data = rows.slice(1);
+  data.sort((a, b) => {
+    const dateA = String(a[CACHE_COL_DATE] || '');
+    const dateB = String(b[CACHE_COL_DATE] || '');
+    const dateComp = dateB.localeCompare(dateA);
+    if (dateComp !== 0) return dateComp;
+    const timeA = String(a[CACHE_COL_TIME] || '');
+    const timeB = String(b[CACHE_COL_TIME] || '');
+    return timeA.localeCompare(timeB);
+  });
+  return [header, ...data];
+}
+
+function getPeopleCacheKey_(name) {
+  const norm = normalizeName(name);
+  if (!norm) return '';
+  return norm.split(' ').sort().join(' ');
+}
+
+function searchInPeopleCached_(sync, contactName) {
+  if (!contactName || !contactName.trim()) {
+    return { contactsFound: 0, phoneNumber: null, numberType: null, status: 'not_found' };
+  }
+  const key = getPeopleCacheKey_(contactName);
+  if (sync && sync.peopleCache && key && sync.peopleCache.has(key)) {
+    return sync.peopleCache.get(key);
+  }
+  const result = searchInPeople(contactName);
+  if (sync && sync.peopleCache && key) {
+    sync.peopleCache.set(key, result);
+  }
+  return result;
+}
+
 function needsPhoneRetry_(cacheData, nowMs, lastMs, intervalMin) {
   if (!cacheData || cacheData.length <= 1) return false;
 
@@ -147,7 +225,9 @@ function quickCheckSync() {
       const lastRetryMs = Number(props.getProperty('LAST_PHONE_RETRY_MS') || '0');
       const nowMs = now.getTime();
 
-      if (needsPhoneRetry_(cacheData, nowMs, lastRetryMs, retryMin)) {
+      if (isQuietHours_(now)) {
+        logDebug_("Quick check: Ore notturne (quiet hours), nessun retry per telefoni mancanti.");
+      } else if (needsPhoneRetry_(cacheData, nowMs, lastRetryMs, retryMin)) {
         Logger.log(`Quick check: Trovati telefoni mancanti e trascorsi almeno ${retryMin} minuti dall'ultimo tentativo. RICHIESTA FULL SYNC.`);
         markPhoneRetry_(nowMs);
         return true;
@@ -185,7 +265,7 @@ function resolveClientForEvent_(sync, contactName, isForced) {
 
   if (!currentClientInfo) {
     Logger.log(`Nuovo cliente identificato per appuntamento: "${contactName}". Cerco il numero in rubrica e lo aggiungo al foglio clienti.`);
-    const peopleResult = searchInPeople(contactName);
+    const peopleResult = searchInPeopleCached_(sync, contactName);
     const clientToSave = {
       name: contactName,
       formattedPhone: peopleResult.phoneNumber ? formatPhoneNumber(peopleResult.phoneNumber) : undefined
@@ -198,13 +278,14 @@ function resolveClientForEvent_(sync, contactName, isForced) {
       sync.existingClientNamesSet,
       CONFIG_KEYS.ALL_APPOINTMENTS_SHEET_NAME
     );
+    if (sync) sync.clientsAdded = true;
 
     return savedClientInfo.formattedPhone || '';
   }
 
   if (isForced || !currentClientInfo.phone) {
     Logger.log(`Ricerca numero per cliente "${contactName}" (forzata o numero mancante nel foglio).`);
-    const peopleResult = searchInPeople(contactName);
+    const peopleResult = searchInPeopleCached_(sync, contactName);
     const latestFormattedPhone = peopleResult.phoneNumber ? formatPhoneNumber(peopleResult.phoneNumber) : undefined;
 
     if (currentClientInfo.phone !== latestFormattedPhone) {
@@ -278,7 +359,9 @@ function fullSync(isForced) {
       clientsMap,
       clientsSheet,
       existingClientNamesSet,
-      clientPhoneUpdates
+      clientPhoneUpdates,
+      peopleCache: new Map(),
+      clientsAdded: false
     };
 
     appointmentsData.slice(1).forEach((row, index) => {
@@ -397,24 +480,23 @@ function fullSync(isForced) {
     }
 
     if (rowsToDelete.length > 0) {
-      Logger.log(`Eliminazione di ${rowsToDelete.length} righe obsolete dal foglio Appuntamenti (dalla fine)...`);
-      rowsToDelete.sort((a, b) => b - a)
-        .forEach(rowNum => {
-          appointmentsSheet.deleteRow(rowNum);
-        });
+      Logger.log(`Eliminazione di ${rowsToDelete.length} righe obsolete dal foglio Appuntamenti (in batch)...`);
+      deleteRowsBatch_(appointmentsSheet, rowsToDelete);
       Logger.log("Eliminazione righe obsolete completata.");
-
     }
 
-    sortAppointmentsByDate();
+    if (newAppointmentsToAdd.length > 0 || appointmentRowsToUpdate.length > 0) {
+      sortAppointmentsByDate();
+    }
 
-    sortClientsByName();
+    if (syncContext.clientsAdded) {
+      sortClientsByName();
+    }
 
     Logger.log("--- Sincronizzazione appuntamenti completata con successo ---");
 
-    updateReminderCacheSheet(cacheAppointmentsRows);
-
-    sortCacheAppointmentsByDate();
+    const sortedCacheRows = sortCacheRowsInMemory_(cacheAppointmentsRows);
+    updateReminderCacheSheet(sortedCacheRows);
 
     markPhoneRetry_(now.getTime());
 

@@ -172,9 +172,7 @@ function removeUnregisteredAppointmentsYesterday() {
 
     Logger.log(`Trovate ${righeDaEliminare.length} righe da eliminare (appuntamenti ieri con nomi non registrati).`);
 
-    for (let i = righeDaEliminare.length - 1; i >= 0; i--) {
-      sheetAppuntamenti.deleteRow(righeDaEliminare[i]);
-    }
+    deleteRowsBatch_(sheetAppuntamenti, righeDaEliminare);
 
     Logger.log(`Eliminate ${righeDaEliminare.length} righe.`);
   });

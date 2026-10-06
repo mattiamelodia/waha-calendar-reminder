@@ -254,6 +254,11 @@ function loadGas(opts = {}) {
         rows().splice(n - 1, 1);
         return sheet;
       },
+      deleteRows(n, count = 1) {
+        state.writes++;
+        rows().splice(n - 1, count);
+        return sheet;
+      },
       clearContents() {
         state.writes++;
         rows().length = 0;

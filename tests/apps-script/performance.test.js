@@ -133,3 +133,102 @@ test('logDebug_: only writes to Logger when DEBUG_LOG is true', () => {
   assert.strictEqual(gasOn.state.logs.length, 1);
   assert.strictEqual(gasOn.state.logs[0], 'visible debug');
 });
+
+test('isQuietHours_: returns true during night hours (22:00-06:59) and false during day (07:00-21:59)', () => {
+  const { ctx } = loadGas();
+  assert.strictEqual(ctx.isQuietHours_(new Date('2026-10-04T02:00:00+02:00')), true);
+  assert.strictEqual(ctx.isQuietHours_(new Date('2026-10-04T06:59:00+02:00')), true);
+  assert.strictEqual(ctx.isQuietHours_(new Date('2026-10-04T22:00:00+02:00')), true);
+  assert.strictEqual(ctx.isQuietHours_(new Date('2026-10-04T23:30:00+02:00')), true);
+
+  assert.strictEqual(ctx.isQuietHours_(new Date('2026-10-04T07:00:00+02:00')), false);
+  assert.strictEqual(ctx.isQuietHours_(new Date('2026-10-04T10:30:00+02:00')), false);
+  assert.strictEqual(ctx.isQuietHours_(new Date('2026-10-04T21:59:00+02:00')), false);
+});
+
+test('quickCheckSync: skips phone retry during quiet hours (e.g. 03:00 AM)', () => {
+  const now = new Date('2026-10-04T03:00:00+02:00'); // 3:00 AM Europe/Rome
+  const evt = { id: 'evt-1@google.com', title: 'Mario Rossi', start: new Date('2026-10-05T10:00:00+02:00') };
+  const { ctx, state } = loadGas({
+    now,
+    events: [evt],
+    props: {
+      LAST_PHONE_RETRY_MS: '0',
+      PHONE_RETRY_MINUTES: '10',
+    },
+    sheets: {
+      [CLIENTS]: [CLIENTS_HEADER, ['Mario Rossi', '', '', '']],
+      [APPOINTMENTS]: [APPOINTMENTS_HEADER, ['evt-1@google.com', 'Mario Rossi', '2026-10-05', '10:00']],
+      [CACHE]: [CACHE_HEADER, ['evt-1@google.com', 'Mario Rossi', '', '2026-10-05', '10:00']],
+    },
+  });
+
+  // At 3:00 AM, even though cache has empty phone and retry interval elapsed,
+  // quickCheckSync must return false (no fullSync triggered).
+  const result = ctx.quickCheckSync();
+  assert.strictEqual(result, false);
+  assert.strictEqual(state.writes, 0);
+});
+
+test('searchInPeopleCached_: deduplicates lookups within the same syncContext', () => {
+  const contact = { displayName: 'Mario Rossi', phones: [{ type: 'mobile', value: '+39 347 123 4567' }] };
+  const { ctx, state } = loadGas({ contacts: [contact] });
+
+  const sync = {
+    peopleCache: new Map(),
+  };
+
+  const res1 = ctx.searchInPeopleCached_(sync, 'Mario Rossi');
+  assert.strictEqual(res1.phoneNumber, '+39 347 123 4567');
+  // 1 warmup call + 1 search call = 2 calls
+  const callsAfterFirst = state.peopleCalls.length;
+  assert.strictEqual(callsAfterFirst, 2);
+
+  // Second call with inverted word order 'Rossi Mario' hits cache!
+  const res2 = ctx.searchInPeopleCached_(sync, 'Rossi Mario');
+  assert.strictEqual(res2.phoneNumber, '+39 347 123 4567');
+  assert.strictEqual(state.peopleCalls.length, callsAfterFirst); // 0 additional calls!
+});
+
+test('deleteRowsBatch_: groups contiguous row deletions and deletes bottom-up', () => {
+  const { ctx, state } = loadGas({
+    sheets: {
+      [APPOINTMENTS]: [
+        APPOINTMENTS_HEADER,
+        ['evt-1', 'A', '2026-10-05', '10:00'], // row 2
+        ['evt-2', 'B', '2026-10-05', '11:00'], // row 3
+        ['evt-3', 'C', '2026-10-05', '12:00'], // row 4
+        ['evt-4', 'D', '2026-10-05', '13:00'], // row 5
+        ['evt-5', 'E', '2026-10-05', '14:00'], // row 6
+      ],
+    },
+  });
+
+  const sheet = ctx.getClientSheet(APPOINTMENTS);
+  // Delete rows 3 and 4 (contiguous), plus row 6
+  ctx.deleteRowsBatch_(sheet, [3, 4, 6]);
+
+  assert.deepStrictEqual(state.sheets[APPOINTMENTS], [
+    APPOINTMENTS_HEADER,
+    ['evt-1', 'A', '2026-10-05', '10:00'],
+    ['evt-4', 'D', '2026-10-05', '13:00'],
+  ]);
+});
+
+test('sortCacheRowsInMemory_: sorts by date descending and time ascending in memory', () => {
+  const { ctx } = loadGas();
+  const input = [
+    CACHE_HEADER,
+    ['evt-1', 'B', '391', '2026-10-05', '14:00'],
+    ['evt-2', 'A', '392', '2026-10-06', '09:00'],
+    ['evt-3', 'C', '393', '2026-10-05', '10:00'],
+  ];
+
+  const sorted = ctx.sortCacheRowsInMemory_(input);
+  assert.deepStrictEqual(Array.from(sorted, (r) => Array.from(r)), [
+    CACHE_HEADER,
+    ['evt-2', 'A', '392', '2026-10-06', '09:00'], // 2026-10-06 first (date desc)
+    ['evt-3', 'C', '393', '2026-10-05', '10:00'], // 2026-10-05 10:00 (time asc)
+    ['evt-1', 'B', '391', '2026-10-05', '14:00'], // 2026-10-05 14:00
+  ]);
+});

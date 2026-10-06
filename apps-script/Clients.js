@@ -242,8 +242,6 @@ function saveClient(clientData, clientsSheet, clientsMap, existingClientNamesSet
 
       const newRowIndex = clientsSheet.getLastRow();
 
-      SpreadsheetApp.flush();
-
       const formulaUltimoApp = `=IFERROR(INDEX(SORT(FILTER('${appointmentsSheetName}'!C:C;'${appointmentsSheetName}'!B:B = A${newRowIndex};'${appointmentsSheetName}'!C:C <= TODAY());1;FALSE);1);"")`;
       const formulaConteggio = `=IFERROR(COUNTIF('${appointmentsSheetName}'!B:B; A${newRowIndex});"")`;
 
