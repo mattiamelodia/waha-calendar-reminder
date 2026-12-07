@@ -1234,6 +1234,35 @@
     .modal-content { max-width: none; border-radius: 24px 24px 0 0; padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
   }
 
+  /* --- SPAZI COMPATTI: sul telefono le barre del browser tolgono già altezza --- */
+  body { padding-bottom: calc(68px + env(safe-area-inset-bottom)); }
+  .app-topbar { padding: 8px 14px 4px; }
+  .salon-logo-container { width: 32px; height: 32px; border-radius: 10px; }
+  .salon-name-text { font-size: 17px; }
+  .settings-tab-btn, .settings-tab-btn:hover { width: 34px; height: 34px; }
+  .tab-container { padding: 2px 14px; }
+  .tab { padding: 7px 0; font-size: 14px; }
+  .tab svg { width: 20px; height: 20px; }
+  .header, #reminders-tab .header, .settings-header { min-height: 0; padding: 2px 14px 8px; border-radius: 0 0 18px 18px; }
+  .header p { margin: 0; font-size: 13px; line-height: 1.4; }
+  .header .update { font-size: 11px; }
+  .sync-button.icon-button { right: 14px; bottom: 5px; width: 28px; height: 28px; }
+  .sync-button .material-symbols-outlined { font-size: 20px; }
+  #reminders-content, #clients-content, .settings-page-body { padding: 8px 10px 0; }
+  .search-container { padding: 8px 10px 0; }
+  .search-input { padding: 8px 14px; }
+  .search-button { height: 40px; }
+  .tab-content ul { gap: 8px; }
+  .tab-content li, .tab-content li:hover { padding: 12px; border-radius: 16px; }
+  .ora, .avatar { height: 44px; }
+  .avatar { width: 44px; }
+  .action-area, .client-chips { margin-top: 8px; }
+  .btn-action-confirm, .btn-action-reminder { padding: 9px 6px; }
+  #reminders-content .checkbox-container { padding-top: 8px; padding-bottom: 8px; }
+  .day-selector { bottom: calc(6px + env(safe-area-inset-bottom)); left: 10px; right: 10px; padding: 4px; border-radius: 18px; }
+  .day-option { padding: 8px 0; border-radius: 14px; }
+  .toast-notification { bottom: calc(70px + env(safe-area-inset-bottom)); }
+
   .lock-screen { position: fixed; inset: 0; z-index: 10000; align-items: center; justify-content: center; padding: 24px;
     background: linear-gradient(160deg, #12807a 0%, #0f6e68 40%, #08403d 100%); }
   .lock-box { background: #fff; border-radius: 18px; padding: 28px 24px; width: 100%; max-width: 340px; box-sizing: border-box;
