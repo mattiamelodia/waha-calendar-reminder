@@ -1,6 +1,6 @@
 // Tiene in cache solo i file di questa pagina; le richieste verso Google non passano da qui.
-const CACHE = 'appuntamenti-guscio-v1';
-const FILE = ['./', 'index.html', 'manifest.json', 'icona-192.png', 'icona-512.png'];
+const CACHE = 'appuntamenti-guscio-v2';
+const FILE = ['./', 'index.html', 'manifest.json', 'icona-192.png', 'icona-512.png', 'apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILE)).then(() => self.skipWaiting()));

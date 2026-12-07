@@ -7,25 +7,14 @@ function doGet(e) {
       return renderConfirmationHtml_(token, tokenData);
     }
 
-    // 2. Protezione di sicurezza Dashboard: autorizza solo l'account Google della titolare o parametro admin
+    // 2. Dashboard: aperta subito per la titolare o con ?admin=. A chiunque altro arriva bloccata, senza dati:
+    //    si sblocca solo con la chiave admin, che adminCall controlla a ogni richiesta.
     const adminKey = (e && e.parameter && isAdminKey_(e.parameter.admin)) ? e.parameter.admin : '';
-    const isAuthorized = isOwner_() || Boolean(adminKey);
 
-    if (!isAuthorized) {
-      return HtmlService.createHtmlOutput(
-        '<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
-        '<style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:#f8f9fa;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;color:#3c4043;}' +
-        '.box{background:#fff;padding:40px;border-radius:12px;box-shadow:0 2px 10px rgba(0,0,0,0.08);text-align:center;max-width:360px;}' +
-        'h2{margin-top:0;font-size:20px;}p{font-size:14px;color:#5f6368;}</style></head>' +
-        '<body><div class="box"><h2>Accesso Riservato</h2><p>Questa pagina è riservata all\'amministrazione.</p></div></body></html>'
-      ).setTitle("Accesso Riservato");
-    }
-
-    // 3. Renderizza la dashboard di gestione per l'amministratore autorizzato
     const template = HtmlService.createTemplateFromFile("Page");
     template.adminKey = adminKey;
+    template.locked = !(isOwner_() || Boolean(adminKey));
     template.lastUpdated = new Date().toLocaleString();
-    template.data = getReminderDataForDay_("tomorrow");
 
     const page = template
       .evaluate()

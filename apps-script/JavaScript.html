@@ -19,7 +19,55 @@
       .replace(/'/g, "&#39;");
   }
 
+  const KEY_STORE = "appuntamenti-chiave-v1";
+
   document.addEventListener("DOMContentLoaded", function () {
+    if (typeof LOCKED !== "undefined" && LOCKED) {
+      showLockScreen();
+    } else {
+      startDashboard();
+    }
+  });
+
+  function showLockScreen() {
+    document.getElementById("lock-screen").style.display = "flex";
+    document.getElementById("lock-form").addEventListener("submit", function (event) {
+      event.preventDefault();
+      unlock(document.getElementById("lock-key").value.trim());
+    });
+    let saved = null;
+    try { saved = localStorage.getItem(KEY_STORE); } catch (e) { /* senza memoria: si scrive ogni volta */ }
+    if (saved) unlock(saved);
+  }
+
+  // La chiave la controlla il server: qui si apre solo se accetta una richiesta fatta con quella.
+  function unlock(key) {
+    const button = document.getElementById("lock-button");
+    const message = document.getElementById("lock-message");
+    if (!key || button.disabled) return;
+    button.disabled = true;
+    message.textContent = "Controllo la chiave…";
+    google.script.run
+      .withSuccessHandler(function () {
+        ADMIN_KEY = key;
+        try { localStorage.setItem(KEY_STORE, key); } catch (e) { /* vale solo per questa volta */ }
+        document.getElementById("lock-screen").style.display = "none";
+        startDashboard();
+      })
+      .withFailureHandler(function (err) {
+        button.disabled = false;
+        if (/Accesso negato/.test(String((err && err.message) || err))) {
+          try { localStorage.removeItem(KEY_STORE); } catch (e) { /* niente da cancellare */ }
+          clearSavedDays();
+          message.textContent = "Chiave non valida.";
+        } else {
+          message.textContent = "Impossibile collegarsi. Riprova.";
+        }
+      })
+      .adminCall(key, "getConfirmationLinksEnabled", []);
+  }
+
+  function startDashboard() {
     setupTabs();
 
     setupDaySelector();
@@ -31,7 +79,13 @@
     initPollToggle();
 
     loadAppointments("tomorrow");
-  });
+
+    const syncButton = document.getElementById("sync-button");
+    if (syncButton) {
+      syncButton.addEventListener("click", triggerSync);
+    }
+    loadSalonSettings();
+  }
 
   function initPollToggle() {
     google.script.run
@@ -950,12 +1004,4 @@
       })
       .adminCall(adminKey(), "saveSalonSettings", [newSettings]);
   }
-
-  document.addEventListener("DOMContentLoaded", function () {
-    const syncButton = document.getElementById("sync-button");
-    if (syncButton) {
-      syncButton.addEventListener("click", triggerSync);
-    }
-    loadSalonSettings();
-  });
 </script>

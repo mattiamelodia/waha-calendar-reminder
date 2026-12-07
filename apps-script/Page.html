@@ -245,6 +245,16 @@
 
   <div id="toast" class="toast-notification"></div>
 
-  <script>var ADMIN_KEY = <?!= JSON.stringify(adminKey).replace(/</g, '\\u003c') ?>;</script>
+  <div id="lock-screen" class="lock-screen" style="display: none">
+    <form id="lock-form" class="lock-box">
+      <h2>Inserisci la chiave</h2>
+      <p>Pagina riservata all'amministrazione. La chiave resta salvata su questo dispositivo.</p>
+      <input type="password" id="lock-key" autocomplete="current-password" placeholder="Chiave admin" required />
+      <button type="submit" id="lock-button">Entra</button>
+      <p id="lock-message" role="status"></p>
+    </form>
+  </div>
+
+  <script>var ADMIN_KEY = <?!= JSON.stringify(adminKey).replace(/</g, '\\u003c') ?>; var LOCKED = <?!= locked ? 'true' : 'false' ?>;</script>
   <?!= include_('JavaScript'); ?>
 </body>

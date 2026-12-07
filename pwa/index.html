@@ -10,10 +10,12 @@
   <meta name="theme-color" content="#0f6e68">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Appuntamenti">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/png" href="icona-192.png">
-  <link rel="apple-touch-icon" href="icona-192.png">
+  <!-- iPhone e iPad: l'icona della schermata Home viene solo da qui (iOS non gestisce la trasparenza). -->
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
   <style>
     html, body { margin: 0; min-height: 100%; }
     body {
@@ -22,7 +24,7 @@
       background: linear-gradient(160deg, #12807a 0%, #0f6e68 40%, #08403d 100%) fixed #0b4f4b;
       padding: 24px; box-sizing: border-box;
     }
-    img { width: 112px; height: 112px; border-radius: 26px; box-shadow: 0 12px 34px rgba(0, 0, 0, 0.3); }
+    img, .carica svg { width: 112px; height: 112px; border-radius: 26px; box-shadow: 0 12px 34px rgba(0, 0, 0, 0.3); }
     h1 { font-size: 24px; margin: 22px 0 6px; }
     p { margin: 0 0 26px; font-size: 15px; line-height: 1.45; color: rgba(243, 255, 249, 0.8); max-width: 320px; }
     .bottone {
@@ -39,7 +41,7 @@
   </style>
 </head>
 <body>
-  <div class="carica"><img src="icona-192.png" alt=""><p style="margin-top:22px">Apro l'agenda…</p></div>
+  <div class="carica"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="112" height="112" aria-hidden="true"><defs><linearGradient id="g0f6e68" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0f6e68"/><stop offset="1" stop-color="#2fae8f"/></linearGradient></defs><rect width="512" height="512" fill="url(#g0f6e68)"/><path d="M256 108c-84 0-150 60-150 138 0 27 8 52 23 73l-19 77 83-27c20 9 41 14 63 14 84 0 150-61 150-137S340 108 256 108z" fill="#f3fff9"/><circle cx="256" cy="246" r="82" fill="none" stroke="#0f6e68" stroke-width="22"/><path d="M256 196v52l38 24" fill="none" stroke="#ff8a65" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/></svg><p style="margin-top:22px">Apro l'agenda…</p></div>
 
   <img src="icona-192.png" alt="">
   <h1>Appuntamenti</h1>
@@ -53,13 +55,21 @@
     const APP = '__URL_EXEC__';
     document.getElementById('apri').href = APP;
 
-    const installata = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+    const modoApp = matchMedia('(display-mode: standalone)');
+    const installata = modoApp.matches || navigator.standalone === true;
     const registrazione = 'serviceWorker' in navigator ? navigator.serviceWorker.register('sw.js').catch(() => {}) : Promise.resolve();
 
-    if (installata) {
+    const apriAgenda = () => {
       document.body.classList.add('avvio');
-      registrazione.finally(() => location.replace(APP));
+      // Due fotogrammi: Safari fa in tempo a disegnare la schermata d'avvio prima di passare a Google.
+      registrazione.finally(() => requestAnimationFrame(() => requestAnimationFrame(() => location.replace(APP))));
+    };
+
+    if (installata) {
+      apriAgenda();
     } else {
+      // Su computer Chrome sposta questa scheda nella finestra dell'app appena installata, senza ricaricarla.
+      modoApp.addEventListener('change', e => { if (e.matches) apriAgenda(); });
       // Chrome/Android offre l'installazione con un tocco; su iPhone si fa dal menu Condividi.
       let richiesta = null;
       addEventListener('beforeinstallprompt', e => {

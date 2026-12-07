@@ -224,7 +224,7 @@ In caso di anomalie dopo un push:
   In `doGet(e)`, se la richiesta non contiene un token `?token=<token>`, l'accesso alla Dashboard di gestione è consentito **esclusivamente**:
   1. All'account Google della titolare (`Session.getActiveUser().getEmail()`).
   2. Oppure tramite chiave di amministrazione configurata (`?admin=<ADMIN_SECRET>`).
-  Qualsiasi utente anonimo o cliente che accede senza token riceve la schermata `Accesso Riservato`.
+  Chiunque altro riceve la dashboard bloccata, senza dati: la sblocca solo `ADMIN_SECRET`, scritto una volta e ricordato dal dispositivo (`localStorage`). Cambiando la chiave, i dispositivi la richiedono di nuovo.
 - **Funzioni server ([Access.js](../apps-script/Access.js)):**
   `google.script.run` può chiamare, da qualsiasi pagina della web app, ogni funzione il cui nome non finisce con `_`. Per questo le funzioni interne sono private (`_`), la dashboard passa solo da `adminCall` (proprietario o `ADMIN_SECRET`) e le funzioni di trigger ed editor iniziano con `assertOwner_`. Il test `access-control.test.js` fallisce se compare una nuova funzione pubblica.
 - **Token casuali crittografici:**

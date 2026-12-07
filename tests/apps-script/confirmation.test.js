@@ -138,7 +138,7 @@ test('doGet: security gate blocks anonymous user from accessing Dashboard', () =
   });
 
   const output = ctx.doGet({ parameter: {} });
-  assert.ok(output.getContent().includes('Accesso Riservato'));
+  assert.strictEqual(output._template.locked, true);
   assert.equal(output.getContent().includes('WhatsApp Reminder Dashboard'), false);
 });
 
@@ -169,7 +169,7 @@ test('doGet: blocks non-owner stranger when admin key is not provided', () => {
   });
 
   const output = ctx.doGet({ parameter: {} });
-  assert.ok(output.getContent().includes('Accesso Riservato'));
+  assert.strictEqual(output._template.locked, true);
 });
 
 test('doGet: renders confirmation interface when ?token=<token> is provided', () => {

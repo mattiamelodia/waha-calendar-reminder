@@ -478,6 +478,7 @@ function loadGas(opts = {}) {
         evaluate() {
           return {
             _title: '',
+            _template: template,
             setFaviconUrl(u) { this._favicon = u; return this; },
             _content: `<html>${name}</html>`,
             setTitle(t) { this._title = t; return this; },

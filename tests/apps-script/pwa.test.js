@@ -35,3 +35,51 @@ test('dashboard: uses the icon set in ICON_URL, confirmation pages do not', () =
   assert.strictEqual(ctx.doGet({ parameter: {} })._favicon, url);
   assert.strictEqual(ctx.doGet({ parameter: { token: 'x' } })._favicon, undefined);
 });
+
+// Runs the page script with a fake browser; `becomeApp` is Chrome moving the open tab into the app window.
+function openPage(standalone) {
+  const visited = [];
+  let onChange = () => {};
+  const mode = { matches: standalone, addEventListener: (type, fn) => { onChange = fn; } };
+  const element = () => ({ classList: { add() {}, remove() {} }, addEventListener() {} });
+  require('node:vm').runInNewContext(/<script>([\s\S]*)<\/script>/.exec(read('index.html'))[1], {
+    document: { body: element(), getElementById: element },
+    navigator: { userAgent: 'Linux' },
+    matchMedia: () => mode,
+    location: { replace: (url) => visited.push(url) },
+    requestAnimationFrame: (draw) => draw(),
+    addEventListener() {},
+  });
+  const settle = () => new Promise((done) => setImmediate(done));
+  const becomeApp = () => { mode.matches = true; onChange({ matches: true }); return settle(); };
+  return { visited, settle, becomeApp };
+}
+
+test('shell: opened as an app it goes straight to the dashboard', async () => {
+  const page = openPage(true);
+  await page.settle();
+  assert.deepStrictEqual(page.visited, ['__URL_EXEC__']);
+});
+
+test('shell: a tab that becomes the app after installing goes to the dashboard without reloading', async () => {
+  const page = openPage(false);
+  await page.settle();
+  assert.deepStrictEqual(page.visited, []);
+  await page.becomeApp();
+  assert.deepStrictEqual(page.visited, ['__URL_EXEC__']);
+});
+
+test('iPhone: a 180 px home screen icon without transparency, also kept offline', () => {
+  assert.match(read('index.html'), /<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon\.png">/);
+  const png = fs.readFileSync(path.join(PWA, 'apple-touch-icon.png'));
+  assert.strictEqual(`${png.readUInt32BE(16)}x${png.readUInt32BE(20)}`, '180x180');
+  assert.strictEqual(png[25], 2, 'PNG colour type 2 = RGB, no alpha');
+  assert.match(read('sw.js'), /'apple-touch-icon\.png'/);
+});
+
+// Safari drops downloads still running when the page leaves for Google: the start-up logo must be in the page.
+test('iPhone: the start-up screen needs no download to show the logo', () => {
+  const splash = /<div class="carica">([\s\S]*?)<\/div>/.exec(read('index.html'))[1];
+  assert.match(splash, /<svg\b/);
+  assert.doesNotMatch(splash, /<img\b/);
+});

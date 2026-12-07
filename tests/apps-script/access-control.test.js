@@ -77,7 +77,7 @@ test('adminCall: only exposes the dashboard operations', () => {
 test('dashboard: every server call goes through adminCall with a known operation', () => {
   const html = fs.readFileSync(path.join(GAS, 'JavaScript.html'), 'utf8');
   const runs = html.split('google.script.run').length - 1;
-  const names = [...html.matchAll(/\.adminCall\(adminKey\(\), "(\w+)"/g)].map((m) => m[1]);
+  const names = [...html.matchAll(/\.adminCall\((?:adminKey\(\)|key), "(\w+)"/g)].map((m) => m[1]);
   assert.strictEqual(names.length, runs);
   const { ctx } = loadGas({ sheets: { ALL_CLIENTS_SHEET_NAME: [['h']] } });
   for (const name of names) {
