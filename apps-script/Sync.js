@@ -5,6 +5,10 @@ function syncAppointmentsFromCalendar(e, timeoutMs) {
 
 function runSync_(e, timeoutMs) {
   const forceFullSync = (e === true);
+  if (!forceFullSync && isQuietHours_()) {
+    Logger.log("Ore notturne: sync saltata per risparmio quota.");
+    return { ran: false, skipped: true, reason: 'quiet_hours' };
+  }
   const timeout = typeof timeoutMs === 'number' ? timeoutMs : 0;
 
   return withScriptLock_(timeout, () => {
@@ -559,10 +563,10 @@ function setupSyncAppointmentsFromCalendar_() {
   ScriptApp.newTrigger('syncAppointmentsFromCalendar')
     .timeBased()
 
-    .everyMinutes(1)
+    .everyMinutes(5)
     .create();
 
-  Logger.log("Trigger per syncAppointmentsFromCalendar configurato con successo (frequenza: ogni minuto).");
+  Logger.log("Trigger per syncAppointmentsFromCalendar configurato con successo (frequenza: ogni 5 minuti).");
 
   return 'Trigger di sincronizzazione configurato con successo';
 }

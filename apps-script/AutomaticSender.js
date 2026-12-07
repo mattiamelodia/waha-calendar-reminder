@@ -120,8 +120,9 @@ function sendAutomaticReminders(e) {
           totalSent++;
           Logger.log(`✅ [Conferma] Inviato a ${app.name} (${cleanNumber})`);
         } else {
-          errors.push(`HTTP ${code}`);
-          Logger.log(`❌ ERRORE invio conferma a ${app.name}: HTTP ${code}`);
+          const reason = `HTTP ${code}: ${response.getContentText().substring(0, 100)}`;
+          errors.push(reason);
+          Logger.log(`❌ ERRORE invio conferma a ${app.name}: ${reason}`);
         }
         if (toSendConfirm.length > 1) {
           Utilities.sleep(2000);
@@ -162,11 +163,13 @@ function sendAutomaticReminders(e) {
         const code = response.getResponseCode();
         if (code === 200 || code === 201) {
           updateSentStatus_(app.id, true, 'final');
+          updateSentStatus_(app.id, true);
           totalSent++;
           Logger.log(`✅ [Promemoria Finale] Inviato a ${app.name} (${cleanNumber})`);
         } else {
-          errors.push(`HTTP ${code}`);
-          Logger.log(`❌ ERRORE finale per ${app.name}: HTTP ${code}`);
+          const reason = `HTTP ${code}: ${response.getContentText().substring(0, 100)}`;
+          errors.push(reason);
+          Logger.log(`❌ ERRORE finale per ${app.name}: ${reason}`);
         }
         if (toSendFinal.length > 1) {
           Utilities.sleep(2000);

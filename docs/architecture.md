@@ -10,7 +10,7 @@ Questo documento descrive l'architettura, la configurazione, i trigger, le propr
 Google Calendar (finestra oggi + 3 giorni)
        │
        ▼
- [Quick Check (ogni minuto)] ──(se modifiche o retry telefono)──┐
+ [Quick Check (ogni 5 minuti)] ──(se modifiche o retry telefono)──┐
        │ (se nessuna modifica)                                    │
        ▼                                                          ▼
   Uscita rapida (0 scritture)                             [Full Sync]
@@ -82,7 +82,7 @@ Clienti senza numero rimossi dalla pulizia notturna.
 
 | Funzione Handler | Orario / Frequenza | Lock Timeout | Scopo |
 |---|---|---|---|
-| `syncAppointmentsFromCalendar` | Ogni 1 minuto | `0 ms` (salta se occupato) | Sincronizzazione incrementale calendario → fogli |
+| `syncAppointmentsFromCalendar` | Ogni 5 minuti (fermo dalle 22 alle 7) | `0 ms` (salta se occupato) | Sincronizzazione incrementale calendario → fogli |
 | `sendAutomaticReminders` | Ogni giorno alle 9:00 | N/A | Richiesta di conferma N giorni prima ed eventuale promemoria finale il giorno prima; salta `[SPOSTARE]` e `[ANNULLATO]` |
 | `cleanupSentStatusProperties` | Ogni giorno alle 3:00 (`nearMinute(0)`) | `20000 ms` | Rimozione dei segni "già inviato" degli appuntamenti passati o cancellati, archiviazione clienti orfani e verifica quota |
 | `removeUnregisteredAppointmentsYesterday` | Ogni giorno alle 3:30 (`nearMinute(30)`) | `20000 ms` | Pulizia appuntamenti del giorno prima per clienti non registrati |

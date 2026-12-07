@@ -8,7 +8,9 @@ function updateSentStatus_(eventId, isChecked, type) {
     Logger.log(`Stato invio impostato per: ${key}`);
   } else {
     props.deleteProperty(key);
-    if (!type) props.deleteProperty(eventId);
+    if (!type) {
+      [eventId, `confirm_${eventId}`, `final_${eventId}`].forEach((k) => props.deleteProperty(k));
+    }
     Logger.log(`Stato invio resettato per: ${key}`);
   }
 

@@ -140,7 +140,7 @@ function getReminderDataForDay_(dayType) {
 
     }
 
-    const sentStatus = Boolean(eventId && sentIds.has(eventId));
+    const sentStatus = Boolean(eventId && [eventId, `confirm_${eventId}`, `final_${eventId}`].some((k) => sentIds.has(k)));
 
     const appointmentObject = {
       id: eventId,
