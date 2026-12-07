@@ -578,30 +578,23 @@
 
     let html = "<ul>";
     clients.forEach((client) => {
+      const name = client.name || "Nome non disponibile";
+      const phone = client.formattedPhone || client.phone || "";
+      const total = Number(client.totalVisits) || 0;
+      const last = String(client.lastVisit || "").replace(/^(\d{4})-(\d\d)-(\d\d)$/, "$3/$2/$1");
       html += `
-            <li class="client-card" data-name="${
-              escapeHtml(client.name || "")
-            }" data-phone="${escapeHtml(client.formattedPhone || client.phone || "")}">
-              <div class="client-name">${
-                escapeHtml(client.name || "Nome non disponibile")
-              }</div>
-              <div class="client-info">
-                <div class="info-item">
-                  <span class="info-label">Telefono</span>
-                  <span class="info-value">${
-                    escapeHtml(client.formattedPhone || client.phone || "Non disp.")
-                  }</span>
-                </div>
-                <div class="info-item">
-                  <span class="info-label">Ultimo appuntamento</span>
-                  <span class="info-value">${escapeHtml(client.lastVisit || "Mai")}</span>
-                </div>
-                <div class="info-item">
-                  <span class="info-label">Totale</span>
-                  <span class="info-value">${escapeHtml(client.totalVisits || 0)}</span>
-                </div>
+            <li class="client-card ${phone ? "" : "no-link"}" data-name="${escapeHtml(client.name || "")}" data-phone="${escapeHtml(phone)}">
+              ${avatar(name)}
+              <div class="client-main">
+                <div class="client-name">${escapeHtml(name)}</div>
+                <div class="client-phone">${phone ? escapeHtml(phone) : "Senza telefono"}</div>
               </div>
-              </li>
+              <span class="material-symbols-outlined client-open">chevron_right</span>
+              <div class="client-chips">
+                <span class="chip">${last ? "Ultima visita " + escapeHtml(last) : "Nessuna visita"}</span>
+                <span class="chip chip-count">${total} ${total === 1 ? "appuntamento" : "appuntamenti"}</span>
+              </div>
+            </li>
           `;
     });
     html += "</ul>";
@@ -621,9 +614,24 @@
     }
   }
 
+  function initials(name) {
+    const words = String(name || "").trim().split(/\s+/).filter(Boolean);
+    if (!words.length) return "?";
+    return (words[0].charAt(0) + (words.length > 1 ? words[words.length - 1].charAt(0) : "")).toUpperCase();
+  }
+
+  function avatarTone(name) {
+    return "tone-" + (Array.from(String(name || "")).reduce((sum, c) => sum + c.charCodeAt(0), 0) % 3);
+  }
+
+  function avatar(name) {
+    return `<div class="avatar ${avatarTone(name)}">${escapeHtml(initials(name))}</div>`;
+  }
+
   function setupClientCards() {
     const contentArea = document.getElementById("clients-content");
-    if (!contentArea) return;
+    if (!contentArea || contentArea.dataset.ready) return;
+    contentArea.dataset.ready = "1";
 
     contentArea.addEventListener("click", function (e) {
       const card = e.target.closest(".client-card");
@@ -634,16 +642,14 @@
       const clientName = card.dataset.name;
       const clientPhone = card.dataset.phone;
 
-      if (clientName && clientPhone) {
+      if (clientName) {
         showHistoryPopup(clientName, clientPhone);
-      } else {
-        console.warn(
-          "Impossibile recuperare nome o telefono dalla card:",
-          card
-        );
       }
     });
   }
+
+  const MONTHS = ["gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic"];
+  const WEEKDAYS = ["domenica", "lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato"];
 
   const historyModal = document.getElementById("history-modal");
   const modalTitle = document.getElementById("modal-title");
@@ -655,20 +661,18 @@
       return;
     }
 
-    modalTitle.textContent = `${clientName}`;
+    modalTitle.textContent = clientName;
+    const badge = document.getElementById("modal-avatar");
+    badge.textContent = initials(clientName);
+    badge.className = "avatar " + avatarTone(clientName);
+    document.getElementById("modal-subtitle").textContent = clientPhone || "Senza telefono";
     modalHistoryContent.innerHTML =
       '<div class="loading-history">Caricamento appuntamenti...</div>';
     historyModal.style.display = "flex";
 
-    historyModal.addEventListener(
-      "click",
-      function (event) {
-        if (event.target === historyModal) {
-          closeHistoryPopup();
-        }
-      },
-      { once: true }
-    );
+    historyModal.onclick = function (event) {
+      if (event.target === historyModal) closeHistoryPopup();
+    };
 
     google.script.run
       .withSuccessHandler((history) => {
@@ -691,22 +695,29 @@
       return;
     }
 
-    let html = "<ul>";
-    history.forEach((visit) => {
-      html += `
-            <li>
-              <strong>${escapeHtml(visit.date || "N/D")}</strong> alle ${
-        escapeHtml(visit.time || "N/D")
-      }
-              ${
-                visit.notes
-                  ? `<div style="font-size: 12px; color: var(--gray-5); margin-top: 4px;">${escapeHtml(visit.notes)}</div>`
-                  : ""
-              }
-            </li>
-          `;
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const visits = history.map((visit) => {
+      const parts = /^(\d\d)\/(\d\d)\/(\d{4})$/.exec(visit.date || "");
+      const day = parts ? new Date(Number(parts[3]), Number(parts[2]) - 1, Number(parts[1])) : null;
+      return { ...visit, day: day, order: `${day ? day.getTime() : 0} ${visit.time || ""}` };
     });
-    html += "</ul>";
+    const byDate = (a, b) => a.order.localeCompare(b.order, undefined, { numeric: true });
+    const upcoming = visits.filter((v) => v.day && v.day >= today).sort(byDate);
+    const past = visits.filter((v) => !v.day || v.day < today).sort(byDate).reverse();
+
+    const row = (v) => `
+            <li>
+              <div class="date-tile">${v.day ? `<b>${v.day.getDate()}</b><span>${MONTHS[v.day.getMonth()]}</span>` : "<b>?</b>"}</div>
+              <div>
+                <strong>${v.day ? `${WEEKDAYS[v.day.getDay()]} · ` : ""}${escapeHtml(v.time || "N/D")}</strong>
+                <div class="visit-year">${v.day ? v.day.getFullYear() : escapeHtml(v.date || "Data non disponibile")}</div>
+              </div>
+            </li>`;
+    const group = (title, list, cls) =>
+      list.length ? `<h4 class="history-group">${title}</h4><ul class="${cls}">${list.map(row).join("")}</ul>` : "";
+
+    const html = group("In programma", upcoming, "upcoming") + group("Passati", past, "past");
     modalHistoryContent.innerHTML = html;
   }
 

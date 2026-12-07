@@ -237,8 +237,14 @@
 
   <div id="history-modal" class="modal-overlay">
     <div class="modal-content">
-      <span class="modal-close" onclick="closeHistoryPopup()">&times;</span>
-      <h3 id="modal-title">Cronologia appuntamenti</h3>
+      <button type="button" class="modal-close" onclick="closeHistoryPopup()" aria-label="Chiudi">&times;</button>
+      <div class="modal-head">
+        <div id="modal-avatar" class="avatar"></div>
+        <div>
+          <h3 id="modal-title">Cronologia appuntamenti</h3>
+          <div id="modal-subtitle" class="client-phone"></div>
+        </div>
+      </div>
       <div id="modal-history-content" class="modal-body"></div>
     </div>
   </div>

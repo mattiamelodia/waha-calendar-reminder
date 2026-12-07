@@ -1193,6 +1193,47 @@
 
   .signature { display: none; }
 
+  /* Toccando un testo selezionabile, Chrome su Android apre la ricerca Google: nell'app il testo non si seleziona. */
+  body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+  input, textarea { -webkit-user-select: text; user-select: text; }
+
+  /* --- CLIENTI --- */
+  #clients-content li.client-card { display: grid; grid-template-columns: 48px minmax(0, 1fr) 24px; column-gap: 14px; align-items: center; }
+  .avatar { width: 48px; height: 48px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; border-radius: 16px;
+    font-weight: 700; font-size: 16px; background: var(--accent-soft); color: var(--accent); }
+  .avatar.tone-1 { background: var(--coral-soft); color: var(--coral-ink); }
+  .avatar.tone-2 { background: var(--accent); color: #fff; }
+  .client-card .client-name { margin: 0; font-size: 17px; }
+  .client-phone { font-size: 13px; color: var(--gray-5); }
+  .client-card.no-link .client-phone { color: var(--red); }
+  .client-open { color: var(--gray-4); }
+  .client-chips { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .chip { padding: 5px 11px; border-radius: 10px; font-size: 12px; background: var(--gray-1); color: var(--gray-5); }
+  .chip-count { background: var(--accent-soft); color: var(--accent-dark); font-weight: 700; }
+
+  /* --- STORICO: foglio che sale dal basso sul telefono --- */
+  .modal-content { padding: 20px 18px; }
+  .modal-head { display: flex; align-items: center; gap: 14px; padding-right: 40px; margin-bottom: 8px; }
+  #modal-title { margin: 0; padding: 0; font-size: 19px; font-weight: 700; }
+  .modal-close { top: 14px; right: 14px; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; background: var(--gray-1);
+    font-size: 24px; color: var(--gray-5); }
+  .history-group { margin: 16px 0 8px; font-size: 12px; letter-spacing: 0.6px; text-transform: uppercase; color: var(--gray-4); }
+  .modal-body ul { display: flex; flex-direction: column; gap: 8px; }
+  .modal-body li, .modal-body li:last-child { display: flex; align-items: center; gap: 14px; padding: 10px; border: 0; border-radius: 16px;
+    background: var(--gray-1); }
+  .modal-body li strong { display: block; font-weight: 700; font-size: 15px; }
+  .modal-body li strong::first-letter { text-transform: uppercase; }
+  .date-tile { width: 50px; flex-shrink: 0; padding: 6px 0; border-radius: 12px; background: #fff; text-align: center; line-height: 1.15; }
+  .date-tile b { display: block; font-size: 18px; color: var(--gray-6); }
+  .date-tile span { font-size: 11px; text-transform: uppercase; color: var(--gray-4); }
+  .upcoming .date-tile { background: var(--accent); }
+  .upcoming .date-tile b, .upcoming .date-tile span { color: #fff; }
+  .visit-year { font-size: 12px; color: var(--gray-5); }
+  @media (max-width: 600px) {
+    .modal-overlay { align-items: flex-end; padding: 0; }
+    .modal-content { max-width: none; border-radius: 24px 24px 0 0; padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
+  }
+
   .lock-screen { position: fixed; inset: 0; z-index: 10000; align-items: center; justify-content: center; padding: 24px;
     background: linear-gradient(160deg, #12807a 0%, #0f6e68 40%, #08403d 100%); }
   .lock-box { background: #fff; border-radius: 18px; padding: 28px 24px; width: 100%; max-width: 340px; box-sizing: border-box;

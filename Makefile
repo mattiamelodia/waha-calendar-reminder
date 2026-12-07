@@ -2,7 +2,7 @@
 
 help:
 	@echo "waha-calendar-reminder commands:"
-	@echo "  make test  - Run test suite (225 tests with node:test)"
+	@echo "  make test  - Run test suite (233 tests with node:test)"
 
 test:
 	TZ=Europe/Rome node --test tests/apps-script/
