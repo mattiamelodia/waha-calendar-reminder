@@ -83,3 +83,10 @@ test('iPhone: the start-up screen needs no download to show the logo', () => {
   assert.match(splash, /<svg\b/);
   assert.doesNotMatch(splash, /<img\b/);
 });
+
+test('welcome page: description, one main area and the big logo loaded first', () => {
+  const html = read('index.html');
+  assert.match(html, /<meta name="description" content="[^"]{20,}">/);
+  assert.strictEqual((html.match(/<main\b/g) || []).length, 1);
+  assert.match(/<main>([\s\S]*)<\/main>/.exec(html)?.[1] || '', /<img src="icona-192\.png" alt="" fetchpriority="high"/);
+});
