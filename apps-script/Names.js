@@ -1,11 +1,11 @@
 /**
  * Name matching and People API warm-up.
  *
- * normalizeName / namesMatch make the address-book lookup tolerant of accents, case, punctuation,
+ * normalizeName_ / namesMatch_ make the address-book lookup tolerant of accents, case, punctuation,
  * extra spaces and word order, but never of different words: "Mario Rossi" and "Mario Rosso" are different people.
  */
 
-function normalizeName(s) {
+function normalizeName_(s) {
 
   if (typeof s !== "string") return "";
 
@@ -18,10 +18,10 @@ function normalizeName(s) {
     .trim();
 }
 
-function namesMatch(a, b) {
+function namesMatch_(a, b) {
 
-  const na = normalizeName(a);
-  const nb = normalizeName(b);
+  const na = normalizeName_(a);
+  const nb = normalizeName_(b);
 
   if (!na || !nb) return false;
   if (na === nb) return true;

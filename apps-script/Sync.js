@@ -1,4 +1,9 @@
 function syncAppointmentsFromCalendar(e, timeoutMs) {
+  assertOwner_(e);
+  return runSync_(e, timeoutMs);
+}
+
+function runSync_(e, timeoutMs) {
   const forceFullSync = (e === true);
   const timeout = typeof timeoutMs === 'number' ? timeoutMs : 0;
 
@@ -14,11 +19,11 @@ function syncAppointmentsFromCalendar(e, timeoutMs) {
         Logger.log("Full Sync forzata dal parametro.");
         changesDetected = true;
       } else {
-        changesDetected = quickCheckSync();
+        changesDetected = quickCheckSync_();
       }
 
       if (changesDetected || forceFullSync) {
-        fullSync(forceFullSync);
+        fullSync_(forceFullSync);
       }
       ok = true;
     } catch (e) {
@@ -45,7 +50,7 @@ function syncAppointmentsFromCalendar(e, timeoutMs) {
         }
       } else {
         if (prevStreak >= 3) {
-          notifyGotify('Sincronizzazione Ripristinata', '✅ Sincronizzazione ripristinata', 5);
+          notifyGotify_('Sincronizzazione Ripristinata', '✅ Sincronizzazione ripristinata', 5);
           props.deleteProperty('LASTNOTIFY_sync_fail');
         }
       }
@@ -111,7 +116,7 @@ function sortCacheRowsInMemory_(rows) {
 }
 
 function getPeopleCacheKey_(name) {
-  const norm = normalizeName(name);
+  const norm = normalizeName_(name);
   if (!norm) return '';
   return norm.split(' ').sort().join(' ');
 }
@@ -124,7 +129,7 @@ function searchInPeopleCached_(sync, contactName) {
   if (sync && sync.peopleCache && key && sync.peopleCache.has(key)) {
     return sync.peopleCache.get(key);
   }
-  const result = searchInPeople(contactName);
+  const result = searchInPeople_(contactName);
   if (sync && sync.peopleCache && key) {
     sync.peopleCache.set(key, result);
   }
@@ -157,18 +162,18 @@ function markPhoneRetry_(nowMs) {
   props.setProperty('LAST_PHONE_RETRY_MS', String(time));
 }
 
-function quickCheckSync() {
+function quickCheckSync_() {
   Logger.log("--- Avvio Quick Check di Sincronizzazione ---");
 
   try {
-    const cacheSheet = getClientSheet(CONFIG_KEYS.CACHED_APPOINTMENTS_SHEET_NAME);
+    const cacheSheet = getClientSheet_(CONFIG_KEYS.CACHED_APPOINTMENTS_SHEET_NAME);
     const cacheData = cacheSheet.getDataRange().getDisplayValues();
 
     const now = new Date();
     const windowStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     const windowEnd = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 5);
 
-    const calendar = getCalendar();
+    const calendar = getCalendar_();
 
     if (cacheData.length <= 1) {
       Logger.log("Quick check: Cache vuota o solo intestazione. RICHIESTA FULL SYNC.");
@@ -178,7 +183,7 @@ function quickCheckSync() {
         .filter(event => event.getTitle()?.trim() !== "Messaggi Appuntamenti");
       const eventMapInWindowQuickCheck = new Map(eventsInWindowQuickCheck.map(event => [event.getId(), event]));
 
-      logDebug_(`Quick check: Letti ${cacheData.length - 1} appuntamenti dalla cache e ${eventsInWindowQuickCheck.length} eventi dal calendario (finestra ${formatDate(windowStart, "yyyy-MM-dd")} - ${formatDate(windowEnd, "yyyy-MM-dd")}).`);
+      logDebug_(`Quick check: Letti ${cacheData.length - 1} appuntamenti dalla cache e ${eventsInWindowQuickCheck.length} eventi dal calendario (finestra ${formatDate_(windowStart, "yyyy-MM-dd")} - ${formatDate_(windowEnd, "yyyy-MM-dd")}).`);
       const quickCheckComparisonsStartTime = new Date();
       const scriptTimeZone = Session.getScriptTimeZone();
 
@@ -199,9 +204,9 @@ function quickCheckSync() {
         }
 
         const currentTitle = event.getTitle()?.trim() || '';
-        const currentContactName = formatContactName(currentTitle);
+        const currentContactName = formatContactName_(currentTitle);
         const currentStartTime = event.getStartTime();
-        const currentDateStr = formatDate(new Date(currentStartTime), "yyyy-MM-dd");
+        const currentDateStr = formatDate_(new Date(currentStartTime), "yyyy-MM-dd");
         const currentTimeStr = Utilities.formatDate(currentStartTime, scriptTimeZone, "HH:mm");
 
         if (cachedContactName !== currentContactName || cachedDateStr !== currentDateStr || cachedTimeStr !== currentTimeStr) {
@@ -268,15 +273,15 @@ function resolveClientForEvent_(sync, contactName, isForced) {
     const peopleResult = searchInPeopleCached_(sync, contactName);
     const clientToSave = {
       name: contactName,
-      formattedPhone: peopleResult.phoneNumber ? formatPhoneNumber(peopleResult.phoneNumber) : undefined
+      formattedPhone: peopleResult.phoneNumber ? formatPhoneNumber_(peopleResult.phoneNumber) : undefined
     };
 
-    const savedClientInfo = saveClient(
+    const savedClientInfo = saveClient_(
       clientToSave,
       sync.clientsSheet,
       sync.clientsMap,
       sync.existingClientNamesSet,
-      CONFIG_KEYS.ALL_APPOINTMENTS_SHEET_NAME
+      resolveSheetName_(initClientDatabase_(), CONFIG_KEYS.ALL_APPOINTMENTS_SHEET_NAME)
     );
     if (sync) sync.clientsAdded = true;
 
@@ -286,7 +291,7 @@ function resolveClientForEvent_(sync, contactName, isForced) {
   if (isForced || !currentClientInfo.phone) {
     Logger.log(`Ricerca numero per cliente "${contactName}" (forzata o numero mancante nel foglio).`);
     const peopleResult = searchInPeopleCached_(sync, contactName);
-    const latestFormattedPhone = peopleResult.phoneNumber ? formatPhoneNumber(peopleResult.phoneNumber) : undefined;
+    const latestFormattedPhone = peopleResult.phoneNumber ? formatPhoneNumber_(peopleResult.phoneNumber) : undefined;
 
     if (currentClientInfo.phone !== latestFormattedPhone) {
       Logger.log(`Aggiornamento numero per cliente "${contactName}": da "${currentClientInfo.phone}" a "${latestFormattedPhone}". Segnato per aggiornamento foglio Clienti.`);
@@ -303,16 +308,16 @@ function resolveClientForEvent_(sync, contactName, isForced) {
   return currentClientInfo.phone || '';
 }
 
-function fullSync(isForced) {
+function fullSync_(isForced) {
   const fullSyncStartTime = new Date();
   Logger.log("--- Avvio Sincronizzazione Completa ---");
 
   try {
 
-    const calendar = getCalendar();
+    const calendar = getCalendar_();
 
-    const appointmentsSheet = getClientSheet(CONFIG_KEYS.ALL_APPOINTMENTS_SHEET_NAME);
-    const clientsSheet = getClientSheet(CONFIG_KEYS.ALL_CLIENTS_SHEET_NAME);
+    const appointmentsSheet = getClientSheet_(CONFIG_KEYS.ALL_APPOINTMENTS_SHEET_NAME);
+    const clientsSheet = getClientSheet_(CONFIG_KEYS.ALL_CLIENTS_SHEET_NAME);
 
     const appointmentsData = appointmentsSheet.getDataRange().getDisplayValues();
     const clientsData = clientsSheet.getDataRange().getDisplayValues();
@@ -399,8 +404,8 @@ function fullSync(isForced) {
 
       const newStartTime = event.getStartTime();
       const newTitle = event.getTitle()?.trim() || '';
-      const newContactName = formatContactName(newTitle);
-      const newDateStr = formatDate(new Date(newStartTime), "yyyy-MM-dd");
+      const newContactName = formatContactName_(newTitle);
+      const newDateStr = formatDate_(new Date(newStartTime), "yyyy-MM-dd");
 
       const newTimeStr = Utilities.formatDate(newStartTime, Session.getScriptTimeZone(), "HH:mm");
 
@@ -446,11 +451,11 @@ function fullSync(isForced) {
       const title = event.getTitle()?.trim() || '';
 
       if (title !== "Messaggi Appuntamenti") {
-        const contactName = formatContactName(title);
+        const contactName = formatContactName_(title);
         const startDate = event.getStartTime();
 
         if (startDate.getTime() <= futureLimit.getTime()) {
-          const dateStr = formatDate(new Date(startDate), "yyyy-MM-dd");
+          const dateStr = formatDate_(new Date(startDate), "yyyy-MM-dd");
           const timeStr = Utilities.formatDate(startDate, Session.getScriptTimeZone(), "HH:mm");
 
           newAppointmentsToAdd.push([eventId, contactName, dateStr, timeStr]);
@@ -486,17 +491,17 @@ function fullSync(isForced) {
     }
 
     if (newAppointmentsToAdd.length > 0 || appointmentRowsToUpdate.length > 0) {
-      sortAppointmentsByDate();
+      sortAppointmentsByDate_();
     }
 
     if (syncContext.clientsAdded) {
-      sortClientsByName();
+      sortClientsByName_();
     }
 
     Logger.log("--- Sincronizzazione appuntamenti completata con successo ---");
 
     const sortedCacheRows = sortCacheRowsInMemory_(cacheAppointmentsRows);
-    updateReminderCacheSheet(sortedCacheRows);
+    updateReminderCacheSheet_(sortedCacheRows);
 
     markPhoneRetry_(now.getTime());
 
@@ -511,10 +516,10 @@ function fullSync(isForced) {
   }
 }
 
-function forceSyncAndUpdatePhones() {
+function forceSyncAndUpdatePhones_() {
   Logger.log("--- Avvio sincronizzazione forzata (da interfaccia utente) ---");
   try {
-    const lockResult = syncAppointmentsFromCalendar(true, 30000);
+    const lockResult = runSync_(true, 30000);
     if (!lockResult || !lockResult.ran) {
       Logger.log("--- Sincronizzazione forzata saltata: lock occupato. ---");
       return "Sincronizzazione già in corso, riprova tra poco.";
@@ -527,8 +532,8 @@ function forceSyncAndUpdatePhones() {
   }
 }
 
-function updateReminderCacheSheet(data) {
-  const sheet = getClientSheet(CONFIG_KEYS.CACHED_APPOINTMENTS_SHEET_NAME);
+function updateReminderCacheSheet_(data) {
+  const sheet = getClientSheet_(CONFIG_KEYS.CACHED_APPOINTMENTS_SHEET_NAME);
   sheet.clearContents();
   if (data.length > 0) {
 
@@ -537,7 +542,7 @@ function updateReminderCacheSheet(data) {
   Logger.log("Cache sheet aggiornato.");
 }
 
-function setupSyncAppointmentsFromCalendar() {
+function setupSyncAppointmentsFromCalendar_() {
   Logger.log("Configurazione trigger per syncAppointmentsFromCalendar...");
 
   const triggers = ScriptApp.getProjectTriggers();

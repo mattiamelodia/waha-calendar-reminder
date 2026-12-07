@@ -8,11 +8,8 @@ function doGet(e) {
     }
 
     // 2. Protezione di sicurezza Dashboard: autorizza solo l'account Google della titolare o parametro admin
-    const activeUser = Session.getActiveUser().getEmail();
-    const effectiveUser = Session.getEffectiveUser().getEmail();
-    const isOwner = Boolean(activeUser) && Boolean(effectiveUser) && activeUser.toLowerCase() === effectiveUser.toLowerCase();
-    const adminKey = getConfig(CONFIG_KEYS.ADMIN_SECRET, null);
-    const isAuthorized = isOwner || (adminKey && e && e.parameter && e.parameter.admin === adminKey);
+    const adminKey = (e && e.parameter && isAdminKey_(e.parameter.admin)) ? e.parameter.admin : '';
+    const isAuthorized = isOwner_() || Boolean(adminKey);
 
     if (!isAuthorized) {
       return HtmlService.createHtmlOutput(
@@ -26,8 +23,9 @@ function doGet(e) {
 
     // 3. Renderizza la dashboard di gestione per l'amministratore autorizzato
     const template = HtmlService.createTemplateFromFile("Page");
+    template.adminKey = adminKey;
     template.lastUpdated = new Date().toLocaleString();
-    template.data = getReminderDataForDay("tomorrow");
+    template.data = getReminderDataForDay_("tomorrow");
 
     return template
       .evaluate()
@@ -48,25 +46,25 @@ function doGet(e) {
   }
 }
 
-function include(filename) {
+function include_(filename) {
   return HtmlService.createHtmlOutputFromFile(filename)
     .getContent();
 }
 
-function getReminderDataForDay(dayType) {
-  Logger.log("--- Inizio getReminderDataForDay per " + dayType + " (leggendo telefono da Cache) ---");
+function getReminderDataForDay_(dayType) {
+  Logger.log("--- Inizio getReminderDataForDay_ per " + dayType + " (leggendo telefono da Cache) ---");
 
-  const appointmentsSheet = getClientSheet(CONFIG_KEYS.CACHED_APPOINTMENTS_SHEET_NAME);
+  const appointmentsSheet = getClientSheet_(CONFIG_KEYS.CACHED_APPOINTMENTS_SHEET_NAME);
   const appointmentsData = appointmentsSheet.getDataRange().getDisplayValues();
   Logger.log(`Letto foglio appuntamenti "${CONFIG_KEYS.CACHED_APPOINTMENTS_SHEET_NAME}". Righe totali (inclusa intestazione): ` + appointmentsData.length);
 
   if (appointmentsData.length <= 1) {
     Logger.log(`Nessun appuntamento trovato nel foglio "${CONFIG_KEYS.CACHED_APPOINTMENTS_SHEET_NAME}" (solo intestazione o vuoto).`);
-    Logger.log("--- Fine getReminderDataForDay (nessun dato) ---");
+    Logger.log("--- Fine getReminderDataForDay_ (nessun dato) ---");
     return [];
   }
 
-  const { startDate, endDate } = calculateDateRange(dayType);
+  const { startDate, endDate } = calculateDateRange_(dayType);
   Logger.log("Intervallo date calcolato per '" + dayType + "': dal " + startDate + " al " + endDate + ".");
 
   const filteredAppointmentsData = appointmentsData
@@ -92,14 +90,14 @@ function getReminderDataForDay(dayType) {
 
   Logger.log("Filtraggio completato. Trovati " + filteredAppointmentsData.length + " appuntamenti per '" + dayType + "'.");
 
-  const messageTemplate = getConfig(
+  const messageTemplate = getConfig_(
     CONFIG_KEYS.MESSAGE_TEMPLATE,
-    "Promemoria Appuntamento: Ciao [Nome Cliente], ti ricordo il tuo appuntamento il [Data] alle [Ora]."
+    DEFAULT_CONFIRMATION_TEMPLATE
   );
 
   const sentIds = getSentIds_();
-  const confirmationLinksEnabled = getConfirmationLinksEnabled();
-  const finalReminderEnabled = (getConfig(CONFIG_KEYS.FINAL_REMINDER_ENABLED, 'true') || 'true') === 'true';
+  const confirmationLinksEnabled = getConfirmationLinksEnabled_();
+  const finalReminderEnabled = (getConfig_(CONFIG_KEYS.FINAL_REMINDER_ENABLED, 'true') || 'true') === 'true';
 
   const finalData = filteredAppointmentsData.map((row, index) => {
 
@@ -117,7 +115,7 @@ function getReminderDataForDay(dayType) {
 
     try {
       if (rawDate) {
-        formattedDate = formatDate(new Date(rawDate), "dd/MM/yyyy");
+        formattedDate = formatDate_(new Date(rawDate), "dd/MM/yyyy");
       }
     } catch (e) {
 
@@ -125,7 +123,7 @@ function getReminderDataForDay(dayType) {
 
     let firstName = "Cliente";
     try {
-      const extracted = extractFirstName(contactName);
+      const extracted = extractFirstName_(contactName);
       if (extracted) firstName = extracted;
     } catch (e) {
 
@@ -150,14 +148,14 @@ function getReminderDataForDay(dayType) {
     if (clientPhone !== "N/A" && formattedDate !== "Data Sconosciuta") {
       try {
         const confirmUrl = getConfirmationUrl_(appointmentObject);
-        const personalizedMessage = personalizeMessage(
+        const personalizedMessage = personalizeMessage_(
           messageTemplate,
           appointmentObject.firstName,
           appointmentObject.date,
           appointmentObject.time,
           confirmUrl
         );
-        const whatsappLink = createWhatsAppLink(clientPhone, personalizedMessage);
+        const whatsappLink = createWhatsAppLink_(clientPhone, personalizedMessage);
         appointmentObject.link = whatsappLink;
       } catch (e) {
         Logger.log(`Errore creazione messaggio/link per '${contactName}' (ID ${eventId}, Numero: ${clientPhone}): ${e}`);
@@ -171,7 +169,7 @@ function getReminderDataForDay(dayType) {
   });
 
   Logger.log("Mapping appuntamenti completato. Preparati " + finalData.length + " oggetti.");
-  Logger.log("--- Fine getReminderDataForDay ---");
+  Logger.log("--- Fine getReminderDataForDay_ ---");
 
   return finalData;
 }
@@ -181,15 +179,15 @@ function getReminderDataForDay(dayType) {
  * @param {string} eventId - ID dell'evento
  * @param {string} [type='confirm'] - 'confirm' per richiesta di conferma 1-click, 'reminder' per promemoria di cortesia
  */
-function sendSingleReminderViaWaha(eventId, type) {
+function sendSingleReminderViaWaha_(eventId, type) {
   if (!eventId) {
     throw new Error("ID appuntamento mancante.");
   }
 
   const sendType = (type === 'reminder' || type === 'final') ? 'reminder' : 'confirm';
 
-  const wahaBaseUrl = getConfig(CONFIG_KEYS.WEBHOOK_URL, null);
-  const apiKey = getConfig(CONFIG_KEYS.WEBHOOK_SECRET, null);
+  const wahaBaseUrl = getConfig_(CONFIG_KEYS.WEBHOOK_URL, null);
+  const apiKey = getConfig_(CONFIG_KEYS.WEBHOOK_SECRET, null);
   if (!wahaBaseUrl || !apiKey || !wahaBaseUrl.startsWith('http')) {
     throw new Error("URL di WAHA o API Key non configurati nelle Proprietà dello Script.");
   }
@@ -197,7 +195,7 @@ function sendSingleReminderViaWaha(eventId, type) {
   let targetApp = null;
   const days = ["tomorrow", "today", "dayAfterTomorrow"];
   for (const d of days) {
-    const list = getReminderDataForDay(d);
+    const list = getReminderDataForDay_(d);
     if (list && list.length > 0) {
       targetApp = list.find(a => a.id === eventId);
       if (targetApp) break;
@@ -219,10 +217,9 @@ function sendSingleReminderViaWaha(eventId, type) {
   let confirmUrl = "";
 
   if (sendType === 'confirm') {
-    const defaultConfirmationTemplate = "Ciao %NOME%, ti chiediamo gentilmente di confermare il tuo appuntamento per %DATA% alle ore %ORE%.\n\nPuoi confermare la tua presenza (o comunicarci una modifica con 1 clic) tramite questo link:\n%LINK%\n\nGrazie per la collaborazione!";
-    const messageTemplate = getConfig(CONFIG_KEYS.MESSAGE_TEMPLATE, defaultConfirmationTemplate) || defaultConfirmationTemplate;
+    const messageTemplate = getConfig_(CONFIG_KEYS.MESSAGE_TEMPLATE, DEFAULT_CONFIRMATION_TEMPLATE) || DEFAULT_CONFIRMATION_TEMPLATE;
     confirmUrl = getConfirmationUrl_(targetApp, true);
-    personalMessage = personalizeMessage(
+    personalMessage = personalizeMessage_(
       messageTemplate,
       targetApp.firstName,
       targetApp.date,
@@ -230,9 +227,8 @@ function sendSingleReminderViaWaha(eventId, type) {
       confirmUrl
     );
   } else {
-    const defaultFinalTemplate = "Ciao %NOME%, ti ricordiamo il tuo appuntamento fissato per domani alle ore %ORE%. Ti aspettiamo!";
-    const messageTemplate = getConfig(CONFIG_KEYS.MESSAGE_TEMPLATE_FINAL, defaultFinalTemplate) || defaultFinalTemplate;
-    personalMessage = personalizeMessage(
+    const messageTemplate = getConfig_(CONFIG_KEYS.MESSAGE_TEMPLATE_FINAL, DEFAULT_FINAL_TEMPLATE) || DEFAULT_FINAL_TEMPLATE;
+    personalMessage = personalizeMessage_(
       messageTemplate,
       targetApp.firstName,
       targetApp.date,
@@ -241,7 +237,7 @@ function sendSingleReminderViaWaha(eventId, type) {
     );
   }
 
-  const wahaSession = getConfig(CONFIG_KEYS.WAHA_SESSION, "default");
+  const wahaSession = getConfig_(CONFIG_KEYS.WAHA_SESSION, "default");
 
   const payload = {
     chatId: chatId,
@@ -269,11 +265,11 @@ function sendSingleReminderViaWaha(eventId, type) {
   }
 
   if (sendType === 'confirm') {
-    updateSentStatus(targetApp.id, true, 'confirm');
+    updateSentStatus_(targetApp.id, true, 'confirm');
   } else {
-    updateSentStatus(targetApp.id, true, 'final');
+    updateSentStatus_(targetApp.id, true, 'final');
   }
-  updateSentStatus(targetApp.id, true);
+  updateSentStatus_(targetApp.id, true);
 
   Logger.log(`✅ [Manuale - ${sendType}] Messaggio inviato a ${targetApp.name} (${cleanNumber})`);
 
@@ -288,25 +284,25 @@ function sendSingleReminderViaWaha(eventId, type) {
 /**
  * Restituisce le impostazioni generali del salone e del flusso promemoria.
  */
-function getSalonSettings() {
+function getSalonSettings_() {
   const props = PropertiesService.getScriptProperties();
   return {
     salonName: props.getProperty(CONFIG_KEYS.SALON_NAME) || 'Appuntamenti',
     salonLogoUrl: props.getProperty(CONFIG_KEYS.SALON_LOGO_URL) || '',
     wahaSession: props.getProperty(CONFIG_KEYS.WAHA_SESSION) || 'default',
     confirmationDays: parseInt(props.getProperty(CONFIG_KEYS.CONFIRMATION_DAYS_IN_ADVANCE) || '1', 10),
-    confirmationLinksEnabled: getConfirmationLinksEnabled(),
+    confirmationLinksEnabled: getConfirmationLinksEnabled_(),
     finalReminderEnabled: (props.getProperty(CONFIG_KEYS.FINAL_REMINDER_ENABLED) || 'true') === 'true',
     finalReminderOnlyConfirmed: (props.getProperty(CONFIG_KEYS.FINAL_REMINDER_ONLY_CONFIRMED) || 'false') === 'true',
-    messageTemplateConfirmation: props.getProperty(CONFIG_KEYS.MESSAGE_TEMPLATE) || "Ciao %NOME%, ti chiediamo gentilmente di confermare il tuo appuntamento per %DATA% alle ore %ORE%.\n\nPuoi confermare la tua presenza (o comunicarci una modifica con 1 clic) tramite questo link:\n%LINK%\n\nGrazie per la collaborazione!",
-    messageTemplateFinal: props.getProperty(CONFIG_KEYS.MESSAGE_TEMPLATE_FINAL) || "Ciao %NOME%, ti ricordiamo il tuo appuntamento fissato per domani alle ore %ORE%. Ti aspettiamo!"
+    messageTemplateConfirmation: props.getProperty(CONFIG_KEYS.MESSAGE_TEMPLATE) || DEFAULT_CONFIRMATION_TEMPLATE,
+    messageTemplateFinal: props.getProperty(CONFIG_KEYS.MESSAGE_TEMPLATE_FINAL) || DEFAULT_FINAL_TEMPLATE
   };
 }
 
 /**
  * Salva le impostazioni configurate dall'amministratore nella dashboard.
  */
-function saveSalonSettings(settings) {
+function saveSalonSettings_(settings) {
   if (!settings) return { success: false, message: 'Dati mancanti.' };
   const props = PropertiesService.getScriptProperties();
 
@@ -323,7 +319,7 @@ function saveSalonSettings(settings) {
     props.setProperty(CONFIG_KEYS.CONFIRMATION_DAYS_IN_ADVANCE, String(settings.confirmationDays));
   }
   if (settings.confirmationLinksEnabled !== undefined) {
-    setConfirmationLinksEnabled(Boolean(settings.confirmationLinksEnabled));
+    setConfirmationLinksEnabled_(Boolean(settings.confirmationLinksEnabled));
   }
   if (settings.finalReminderEnabled !== undefined) {
     props.setProperty(CONFIG_KEYS.FINAL_REMINDER_ENABLED, settings.finalReminderEnabled ? 'true' : 'false');

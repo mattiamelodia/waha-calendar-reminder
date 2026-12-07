@@ -132,7 +132,7 @@ function loadGas(opts = {}) {
     setValuesCalls: 0,
     openByIdCalls: 0,
     lock: { tryLockCalls: [], released: 0 },
-    triggers: (opts.triggers || []).map((t) => ({ handler: t.handler })),
+    triggers: (opts.triggers || []).map((t) => ({ handler: t.handler, ...(t.id ? { id: t.id } : {}) })),
   };
 
   // ---- SpreadsheetApp ----
@@ -428,7 +428,7 @@ function loadGas(opts = {}) {
   // ---- ScriptApp ----
   const ScriptApp = {
     getProjectTriggers: () =>
-      state.triggers.map((entry) => ({ getHandlerFunction: () => entry.handler, entry })),
+      state.triggers.map((entry) => ({ getHandlerFunction: () => entry.handler, getUniqueId: () => entry.id, entry })),
     deleteTrigger(trigger) {
       const i = state.triggers.indexOf(trigger.entry);
       if (i >= 0) state.triggers.splice(i, 1);

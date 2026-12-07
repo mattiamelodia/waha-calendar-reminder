@@ -5,15 +5,15 @@
 /**
  * Restituisce se l'aggiunta dei link di conferma 1-clic nei promemoria è attiva.
  */
-function getConfirmationLinksEnabled() {
-  const val = getConfig(CONFIG_KEYS.ENABLE_CONFIRMATION_LINKS, 'true');
+function getConfirmationLinksEnabled_() {
+  const val = getConfig_(CONFIG_KEYS.ENABLE_CONFIRMATION_LINKS, 'true');
   return val === 'true' || val === true;
 }
 
 /**
  * Attiva o disattiva i link di conferma 1-clic nei promemoria.
  */
-function setConfirmationLinksEnabled(enabled) {
+function setConfirmationLinksEnabled_(enabled) {
   const props = PropertiesService.getScriptProperties();
   const strVal = enabled ? 'true' : 'false';
   props.setProperty(CONFIG_KEYS.ENABLE_CONFIRMATION_LINKS, strVal);
@@ -21,12 +21,12 @@ function setConfirmationLinksEnabled(enabled) {
 }
 
 // Alias per compatibilità con il frontend esistente
-function getPollRemindersEnabled() {
-  return getConfirmationLinksEnabled();
+function getPollRemindersEnabled_() {
+  return getConfirmationLinksEnabled_();
 }
 
-function setPollRemindersEnabled(enabled) {
-  return setConfirmationLinksEnabled(enabled);
+function setPollRemindersEnabled_(enabled) {
+  return setConfirmationLinksEnabled_(enabled);
 }
 
 /**
@@ -88,7 +88,7 @@ function generateConfirmationToken_(app) {
  */
 function shortenUrl_(url) {
   if (!url) return '';
-  const shouldShorten = getConfig(CONFIG_KEYS.SHORTEN_CONFIRMATION_URLS, 'true') === 'true';
+  const shouldShorten = getConfig_(CONFIG_KEYS.SHORTEN_CONFIRMATION_URLS, 'true') === 'true';
   if (!shouldShorten) return url;
 
   let cache = null;
@@ -132,12 +132,12 @@ function shortenUrl_(url) {
  */
 function getConfirmationUrl_(app, force) {
   if (!app || !app.id) return '';
-  if (!force && !getConfirmationLinksEnabled()) return '';
+  if (!force && !getConfirmationLinksEnabled_()) return '';
 
   const token = generateConfirmationToken_(app);
   if (!token) return '';
 
-  let baseUrl = getConfig('WEBAPP_URL', null);
+  let baseUrl = getConfig_('WEBAPP_URL', null);
   if (!baseUrl) {
     try {
       baseUrl = ScriptApp.getService().getUrl();
@@ -200,7 +200,7 @@ function submitClientConfirmation(token, choice) {
 
   // Aggiorna Google Calendar in tempo reale
   try {
-    const cal = getCalendar();
+    const cal = getCalendar_();
     if (cal && tokenData.eventId) {
       const event = cal.getEventById(tokenData.eventId);
       if (event) {
@@ -434,23 +434,15 @@ function renderConfirmationHtml_(token, tokenData) {
       }
     }
     function onError(err) {
-      var viewPending = document.getElementById("view-pending");
-      var resultSection = document.getElementById("result-section");
-      if (viewPending && resultSection) {
-        viewPending.style.display = "none";
-        resultSection.style.display = "block";
-        resultSection.innerHTML = 
-          '<h1>Attenzione</h1>' +
-          '<p class="lead">Si è verificato un errore di connessione. Riprova più tardi.</p>';
-      }
+      var resultSection = document.getElementById("view-result");
+      resultSection.style.display = "block";
+      resultSection.innerHTML = '<p class="footer-note">Si è verificato un errore di connessione. Riprova.</p>';
       var btnConfirm = document.getElementById("btn-confirm");
       var btnReschedule = document.getElementById("btn-reschedule");
-      if (btnConfirm) btnConfirm.disabled = false;
-      if (btnReschedule) btnReschedule.disabled = false;
-      var txtConfirm = document.getElementById("txt-confirm");
-      if (txtConfirm) txtConfirm.textContent = "Confermo l'appuntamento";
-      var txtReschedule = document.getElementById("txt-reschedule");
-      if (txtReschedule) txtReschedule.textContent = "Vorrei spostare o annullare";
+      btnConfirm.innerHTML = "<span>Confermo l'appuntamento</span>";
+      btnReschedule.innerHTML = "<span>Vorrei spostare o annullare</span>";
+      btnConfirm.disabled = false;
+      btnReschedule.disabled = false;
     }
     document.addEventListener("DOMContentLoaded", initPage);
   </script>

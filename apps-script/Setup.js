@@ -14,7 +14,16 @@ const CACHE_COL_PHONE = 2;
 const CACHE_COL_DATE = 3;
 const CACHE_COL_TIME = 4;
 
+const DEFAULT_CONFIRMATION_TEMPLATE = "Ciao %NOME%, ti chiediamo gentilmente di confermare il tuo appuntamento per %DATA% alle ore %ORE%.\n\nPuoi confermare la tua presenza (o comunicarci una modifica con 1 clic) tramite questo link:\n%LINK%\n\nGrazie per la collaborazione!";
+const DEFAULT_FINAL_TEMPLATE = "Ciao %NOME%, ti ricordiamo il tuo appuntamento fissato per domani alle ore %ORE%. Ti aspettiamo!";
+
 const ARCHIVE_SHEET_NAME = 'Archivio';
+
+const DEFAULT_SHEET_NAMES = {
+  ALL_CLIENTS_SHEET_NAME: 'Clienti',
+  ALL_APPOINTMENTS_SHEET_NAME: 'Storico',
+  CACHED_APPOINTMENTS_SHEET_NAME: 'CachePromemoria'
+};
 
 const CONFIG_KEYS = {
   CALENDAR_ID: 'CALENDAR_ID',
@@ -45,7 +54,8 @@ const CONFIG_KEYS = {
   ADMIN_SECRET: 'ADMIN_SECRET'
 };
 
-function setup() {
+function setup(e) {
+  assertOwner_(e);
 
   const scriptProperties = PropertiesService.getScriptProperties();
 
@@ -54,20 +64,18 @@ function setup() {
     [CONFIG_KEYS.REMINDER_START_HOUR]: '08',
     [CONFIG_KEYS.REMINDER_START_MINUTE]: '45',
     [CONFIG_KEYS.REMINDER_DURATION_MINUTES]: '45',
-    [CONFIG_KEYS.MESSAGE_TEMPLATE]: "Ciao %NOME%, ti chiediamo gentilmente di confermare il tuo appuntamento per %DATA% alle ore %ORE%.\n\nPuoi confermare la tua presenza (o comunicarci una modifica con 1 clic) tramite questo link:\n%LINK%\n\nGrazie per la collaborazione!",
+    [CONFIG_KEYS.MESSAGE_TEMPLATE]: DEFAULT_CONFIRMATION_TEMPLATE,
     [CONFIG_KEYS.COUNTRY_CODE]: '39',
     [CONFIG_KEYS.WORDS_TO_REMOVE]: JSON.stringify([]),
     [CONFIG_KEYS.REMINDER_CUTOFF_HOUR]: '24',
-    [CONFIG_KEYS.ALL_CLIENTS_SHEET_NAME]: 'Clienti',
-    [CONFIG_KEYS.ALL_APPOINTMENTS_SHEET_NAME]: 'Storico',
-    [CONFIG_KEYS.CACHED_APPOINTMENTS_SHEET_NAME]: 'CachePromemoria',
+    ...DEFAULT_SHEET_NAMES,
     [CONFIG_KEYS.PHONE_RETRY_MINUTES]: '10',
     [CONFIG_KEYS.ENABLE_CONFIRMATION_LINKS]: 'true',
     [CONFIG_KEYS.CONFIRMATION_DAYS_IN_ADVANCE]: '1',
     [CONFIG_KEYS.SHORTEN_CONFIRMATION_URLS]: 'true',
     [CONFIG_KEYS.FINAL_REMINDER_ENABLED]: 'true',
     [CONFIG_KEYS.FINAL_REMINDER_ONLY_CONFIRMED]: 'false',
-    [CONFIG_KEYS.MESSAGE_TEMPLATE_FINAL]: "Ciao %NOME%, ti ricordiamo il tuo appuntamento fissato per domani alle ore %ORE%. Ti aspettiamo!",
+    [CONFIG_KEYS.MESSAGE_TEMPLATE_FINAL]: DEFAULT_FINAL_TEMPLATE,
     [CONFIG_KEYS.SALON_NAME]: "Appuntamenti",
     [CONFIG_KEYS.SALON_LOGO_URL]: "",
     [CONFIG_KEYS.WAHA_SESSION]: "default",
@@ -83,10 +91,10 @@ function setup() {
 
   Logger.log("Configurazione predefinita verificata. Proprietà create: " + (created.length ? created.join(', ') : 'nessuna') + ". Le proprietà già presenti non sono state modificate. Modificabile in 'Impostazioni progetto > Proprietà script'.");
 
-  setupSyncAppointmentsFromCalendar();
-  setupDailyCleanupTrigger();
-  setupDailyCleanupYesterdayTrigger();
-  setupDailyReminderTrigger();
+  setupSyncAppointmentsFromCalendar_();
+  setupDailyCleanupTrigger_();
+  setupDailyCleanupYesterdayTrigger_();
+  setupDailyReminderTrigger_();
 
   cleanupObsoleteProperties_();
 
@@ -166,7 +174,7 @@ function setIfMissing_(props, key, value) {
   return true;
 }
 
-function getConfig(key, defaultValue) {
+function getConfig_(key, defaultValue) {
 
   const scriptProperties = PropertiesService.getScriptProperties();
 
@@ -175,9 +183,9 @@ function getConfig(key, defaultValue) {
   return value !== null ? value : defaultValue;
 }
 
-function getCalendar() {
+function getCalendar_() {
 
-  const calendarId = getConfig(CONFIG_KEYS.CALENDAR_ID, 'default');
+  const calendarId = getConfig_(CONFIG_KEYS.CALENDAR_ID, 'default');
 
   try {
 

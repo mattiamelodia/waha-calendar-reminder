@@ -37,7 +37,7 @@ Google Calendar (finestra oggi + 3 giorni)
 ## 2. Fogli e Struttura Colonne
 
 > [!NOTE]
-> **Quirk sui nomi dei fogli (Ruling R8):** la funzione `getClientSheet` cerca i fogli usando il valore letterale della costante di configurazione (es. `ALL_CLIENTS_SHEET_NAME`), mentre `getAllClientNames` cerca il valore configurato nelle Script Properties. Verificare che i nomi delle schede nel foglio Google corrispondano.
+> Le schede vengono create al primo uso. Le installazioni precedenti hanno schede chiamate come la proprietà (es. `ALL_CLIENTS_SHEET_NAME`): se esistono, il codice continua a usarle al posto del nome configurato.
 
 ### Foglio Clienti (`ALL_CLIENTS_SHEET_NAME`)
 | Indice | Nome Colonna | Descrizione |
@@ -65,7 +65,7 @@ Finestra attiva a scorrimento (oggi + 3 giorni).
 | 3 (D) | `Data` | Data appuntamento (`yyyy-MM-dd`) |
 | 4 (E) | `Ora` | Ora appuntamento (`HH:mm`) |
 
-### Foglio Archivio Clienti Riscossi (`ARCHIVE_SHEET_NAME`)
+### Foglio Archivio clienti rimossi (`Archivio`, nome fisso)
 Clienti senza numero rimossi dalla pulizia notturna.
 | Indice | Nome Colonna | Descrizione |
 |---|---|---|
@@ -83,17 +83,17 @@ Clienti senza numero rimossi dalla pulizia notturna.
 | Funzione Handler | Orario / Frequenza | Lock Timeout | Scopo |
 |---|---|---|---|
 | `syncAppointmentsFromCalendar` | Ogni 1 minuto | `0 ms` (salta se occupato) | Sincronizzazione incrementale calendario → fogli |
-| `sendAutomaticReminders` | Ogni giorno alle 9:00 | N/A | Invio automatico promemoria del giorno successivo |
-| `cleanupSentStatusProperties` | Ogni giorno alle 3:00 (`nearMinute(0)`) | `20000 ms` | Pulizia chiavi proprietà invio, archiviazione clienti orfani e verifica quota |
+| `sendAutomaticReminders` | Ogni giorno alle 9:00 | N/A | Richiesta di conferma N giorni prima ed eventuale promemoria finale il giorno prima; salta `[SPOSTARE]` e `[ANNULLATO]` |
+| `cleanupSentStatusProperties` | Ogni giorno alle 3:00 (`nearMinute(0)`) | `20000 ms` | Rimozione dei segni "già inviato" degli appuntamenti passati o cancellati, archiviazione clienti orfani e verifica quota |
 | `removeUnregisteredAppointmentsYesterday` | Ogni giorno alle 3:30 (`nearMinute(30)`) | `20000 ms` | Pulizia appuntamenti del giorno prima per clienti non registrati |
 | `checkTomorrowNumbers` | Ogni giorno alle 8:30 (`nearMinute(30)`) | N/A | Controllo presenze numeri di domani e avviso Gotify se mancanti |
-| `forceSyncAndUpdatePhones` | Manuale da UI WebApp | `30000 ms` | Sincronizzazione forzata richiesta dall'utente da browser |
+| `adminCall` → `forceSyncAndUpdatePhones_` | Manuale da UI WebApp | `30000 ms` | Sincronizzazione forzata richiesta dall'utente da browser |
 
 ---
 
 ## 4. Proprietà dello Script (Script Properties)
 
-Tutte le impostazioni sono conservate nelle Script Properties del progetto Google Apps Script (**File > Impostazioni progetto > Proprietà script**). **Nessun segreto deve essere committato nel repository.**
+Tutte le impostazioni sono conservate nelle Script Properties del progetto Google Apps Script (**Impostazioni progetto > Proprietà script**). **Nessun segreto deve essere committato nel repository.**
 
 | Nome Proprietà | Significato | Valore Predefinito / Note |
 |---|---|---|
@@ -101,13 +101,22 @@ Tutte le impostazioni sono conservate nelle Script Properties del progetto Googl
 | `ALL_CLIENTS_SHEET_NAME` | Nome/chiave scheda Clienti | Predefinito: `Clienti` |
 | `ALL_APPOINTMENTS_SHEET_NAME` | Nome/chiave scheda Storico | Predefinito: `Storico` |
 | `CACHED_APPOINTMENTS_SHEET_NAME` | Nome/chiave scheda Cache | Predefinito: `CachePromemoria` |
-| `ARCHIVE_SHEET_NAME` | Nome scheda Archivio clienti rimossi | Predefinito: `Archivio` |
-| `WEBHOOK_URL` | URL endpoint WAHA sul VPS (`https://waha.<dominio>/api/sendText`) | Senza barra finale |
+| `WEBHOOK_URL` | URL base di WAHA sul VPS (`https://waha.<dominio>`) | Senza `/api/sendText` |
 | `WEBHOOK_SECRET` | Chiave API di WAHA (`WAHA_API_KEY`) | Segreto |
 | `WAHA_SESSION` | Nome della sessione WAHA da cui inviare i messaggi | Predefinito: `default` |
 | `GOTIFY_URL` | URL istanza Gotify per avvisi operativi | Senza barra finale |
 | `GOTIFY_TOKEN` | Token applicazione Gotify | Segreto |
-| `TEMPLATE_MESSAGE` | Testo del promemoria con placeholder `%NOME%`, `%DATA%`, `%ORE%` | Testo personalizzabile |
+| `MESSAGE_TEMPLATE` | Richiesta di conferma: `%NOME%`, `%DATA%`, `%ORE%`, `%LINK%` | Testo personalizzabile |
+| `MESSAGE_TEMPLATE_FINAL` | Promemoria finale (senza link) | Testo personalizzabile |
+| `CONFIRMATION_DAYS_IN_ADVANCE` | Giorni di anticipo della richiesta di conferma | Default `1` |
+| `ENABLE_CONFIRMATION_LINKS` | Link di conferma 1-click | Default `true` |
+| `SHORTEN_CONFIRMATION_URLS` | Accorcia i link con TinyURL | Default `true` |
+| `FINAL_REMINDER_ENABLED` | Promemoria finale | Default `true` |
+| `FINAL_REMINDER_ONLY_CONFIRMED` | Promemoria finale solo agli eventi `[OK]` | Default `false` |
+| `CALENDAR_ID` | Calendario da leggere | Default `default` |
+| `SALON_NAME`, `SALON_LOGO_URL` | Nome e logo del salone (impostazioni della dashboard) | Default `Appuntamenti`, vuoto |
+| `WEBAPP_URL` | URL della web app usato nei link | Rilevato in automatico |
+| `ADMIN_SECRET` | Accesso alla dashboard con `?admin=` | Generato da `setup()` |
 | `TEST_NUMBER` | Numero di test per `sendTestMessage` | Es. `393471234567` |
 | `PHONE_RETRY_MINUTES` | Intervallo minimo (in minuti) tra retry di ricerca numeri vuoti | Default `10` |
 | `QUOTA_MINUTES` | Limite massimo stimato di minuti trigger al giorno | Default `90` (account consumer gratuiti) |
@@ -175,7 +184,7 @@ oppure creare manualmente `.clasp.json`:
 ### Deploy in produzione
 1. Eseguire sempre i test locali prima del push:
    ```bash
-   make test-apps-script
+   make test
    ```
 2. Effettuare il push su Google Apps Script:
    ```bash
@@ -197,46 +206,27 @@ In caso di anomalie dopo un push:
 
 ---
 
-## 7. Controllo e Abilitazione Link di Conferma 1-Click
+## 7. Link di Conferma 1-Click e Sicurezza
 
 ### Funzionamento
-- **Attivazione tramite interruttore nella Dashboard:**
-  - Proprietà di script: `ENABLE_CONFIRMATION_LINKS` (`'true'` / `'false'`, default `'true'`).
-  - Nella WebApp (pannello centrale), il pulsante **"Conferma 1-clic"** permette all'operatore di attivare o disattivare istantaneamente l'inclusione del link nei promemoria WhatsApp.
-  - Se attivo: il messaggio WhatsApp include il link monouso sicuro per confermare o richiedere lo spostamento con 1 clic.
-  - Se disattivo: il messaggio invia il promemoria testuale standard senza alcun link.
-- **Protezione integrità Rubrica e Calendario:**
-  - La funzione `stripStatusPrefixes_` rimuove i prefissi `[OK]` e `[SPOSTARE]` dal titolo dell'evento durante la sincronizzazione con i fogli e con Google People API, preservando il nome anagrafico pulito ed evitando duplicati.
-
-
----
-
-## 8. Link di Conferma 1-Click e Architettura di Sicurezza
-
-### Funzionamento
-- **Link usa-e-getta nel messaggio:**
-  Il promemoria (inviato alle 9:00 o manualmente via WebApp/WAHA) include un link diretto sicuro:
-  `https://script.google.com/macros/s/<DEPLOYMENT_ID>/exec?c=<token>`
+- **Interruttore:** il pulsante **"Conferma 1-clic"** della dashboard (proprietà `ENABLE_CONFIRMATION_LINKS`) decide se i messaggi automatici includono il link. L'invio manuale di una richiesta di conferma lo include sempre.
+- **Link nel messaggio:** `https://script.google.com/macros/s/<DEPLOYMENT_ID>/exec?token=<token>`, eventualmente accorciato. Il token scade dopo 3 giorni.
 - **Esperienza cliente:**
-  1. Cliccando sul link, si apre la pagina di conferma dedicata generata da [Confirmation.js](apps-script/Confirmation.js).
-  2. Vengono mostrati i dati dell'appuntamento (Data e Ora) e due pulsanti:
-     - `[ ✅ Confermo l'appuntamento ]`
-     - `[ ❌ Vorrei spostare o annullare ]`
-  3. Al tocco, la scelta viene inviata al server Google Apps Script (`submitClientConfirmation`).
-  4. L'evento su Google Calendar si aggiorna istantaneamente in **Verde `[OK]`** o **Rosso `[SPOSTARE]`**.
-  5. **Blocco anti-ripensamenti (Single-Use):**
-     - Subito dopo il clic, la pagina si trasforma nella schermata di conferma definitiva e disabilita i pulsanti.
-     - Se la cliente riapre o ricarica il link in seguito, i pulsanti non vengono mostrati: la pagina avvisa che la risposta è già stata registrata e che per ulteriori modifiche occorre contattare telefonicamente il salone.
+  1. Il link apre la pagina generata da [Confirmation.js](../apps-script/Confirmation.js), con data, ora e i pulsanti **Confermo l'appuntamento** e **Vorrei spostare o annullare**.
+  2. La scelta (`submitClientConfirmation`) colora l'evento in verde `[OK]` o in rosso `[SPOSTARE]`.
+  3. La risposta è definitiva: riaprendo il link i pulsanti non compaiono più.
+- **Nomi puliti:** `stripStatusPrefixes_` toglie `[OK]`, `[SPOSTARE]`, `[CONFERMATO]` e `[ANNULLATO]` dal titolo prima di scrivere sui fogli e cercare in rubrica. Lo stato resta solo sull'evento, ed è lì che lo legge l'invio automatico.
 
-### Architettura di Sicurezza Blindata
+### Sicurezza
+- **Accesso web:** `appsscript.json` usa `ANYONE_ANONYMOUS`, così il cliente conferma senza account Google.
 - **Isolamento della Dashboard:**
-  In `doGet(e)`, se la richiesta non contiene un token `?c=<token>`, l'accesso alla Dashboard di gestione è consentito **esclusivamente**:
+  In `doGet(e)`, se la richiesta non contiene un token `?token=<token>`, l'accesso alla Dashboard di gestione è consentito **esclusivamente**:
   1. All'account Google della titolare (`Session.getActiveUser().getEmail()`).
   2. Oppure tramite chiave di amministrazione configurata (`?admin=<ADMIN_SECRET>`).
-  Qualsiasi utente anonimo o cliente che accede senza token riceve una schermata di blocco `Accesso Riservato` (403), garantendo la totale riservatezza della rubrica clienti e degli appuntamenti.
+  Qualsiasi utente anonimo o cliente che accede senza token riceve la schermata `Accesso Riservato`.
+- **Funzioni server ([Access.js](../apps-script/Access.js)):**
+  `google.script.run` può chiamare, da qualsiasi pagina della web app, ogni funzione il cui nome non finisce con `_`. Per questo le funzioni interne sono private (`_`), la dashboard passa solo da `adminCall` (proprietario o `ADMIN_SECRET`) e le funzioni di trigger ed editor iniziano con `assertOwner_`. Il test `access-control.test.js` fallisce se compare una nuova funzione pubblica.
 - **Token casuali crittografici:**
   I token sono generati tramite stringhe casuali univoche (UUID/hash), rendendo impossibile indovinare gli appuntamenti di altri clienti.
 - **Nessuna dipendenza da Webhook:**
   Il link 1-click comunica direttamente tra il browser dello smartphone della cliente e Google Apps Script, aggiornando Google Calendar all'istante anche se i webhook di WAHA non fossero attivi.
-
-

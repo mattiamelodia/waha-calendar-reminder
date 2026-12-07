@@ -12,7 +12,7 @@ const CLIENTS = 'ALL_CLIENTS_SHEET_NAME';
 const APPOINTMENTS = 'ALL_APPOINTMENTS_SHEET_NAME';
 const CACHE = 'CACHED_APPOINTMENTS_SHEET_NAME';
 
-test('removeClientsWithoutPhone: keeps client without phone if they have an appointment in Cache', () => {
+test('removeClientsWithoutPhone_: keeps client without phone if they have an appointment in Cache', () => {
   const { ctx, state } = loadGas({
     sheets: {
       [CLIENTS]: [CLIENTS_HEADER, ['Mario Rossi', '', '', '']],
@@ -20,14 +20,14 @@ test('removeClientsWithoutPhone: keeps client without phone if they have an appo
     },
   });
 
-  const removed = ctx.removeClientsWithoutPhone();
+  const removed = ctx.removeClientsWithoutPhone_();
   assert.strictEqual(removed, 0);
   assert.strictEqual(state.sheets[CLIENTS].length, 2);
   assert.strictEqual(state.sheets[CLIENTS][1][0], 'Mario Rossi');
   assert.strictEqual(state.sheets.Archivio, undefined);
 });
 
-test('removeClientsWithoutPhone: removes client without phone if no appointment in Cache, and archives them', () => {
+test('removeClientsWithoutPhone_: removes client without phone if no appointment in Cache, and archives them', () => {
   const { ctx, state } = loadGas({
     sheets: {
       [CLIENTS]: [CLIENTS_HEADER, ['Sconosciuto SenzaNumero', '', '', '']],
@@ -35,7 +35,7 @@ test('removeClientsWithoutPhone: removes client without phone if no appointment 
     },
   });
 
-  const removed = ctx.removeClientsWithoutPhone();
+  const removed = ctx.removeClientsWithoutPhone_();
   assert.strictEqual(removed, 1);
   assert.strictEqual(state.sheets[CLIENTS].length, 1);
   assert.ok(state.sheets.Archivio, 'Archivio sheet must be created');
@@ -44,7 +44,7 @@ test('removeClientsWithoutPhone: removes client without phone if no appointment 
   assert.strictEqual(state.sheets.Archivio[1][1], '2026-10-04');
 });
 
-test('removeClientsWithoutPhone: keeps client with a phone number even if no appointments in Cache', () => {
+test('removeClientsWithoutPhone_: keeps client with a phone number even if no appointments in Cache', () => {
   const { ctx, state } = loadGas({
     sheets: {
       [CLIENTS]: [CLIENTS_HEADER, ['Luca Verdi', '393471234567', '', '']],
@@ -52,7 +52,7 @@ test('removeClientsWithoutPhone: keeps client with a phone number even if no app
     },
   });
 
-  const removed = ctx.removeClientsWithoutPhone();
+  const removed = ctx.removeClientsWithoutPhone_();
   assert.strictEqual(removed, 0);
   assert.strictEqual(state.sheets[CLIENTS].length, 2);
   assert.strictEqual(state.sheets[CLIENTS][1][0], 'Luca Verdi');
@@ -73,8 +73,8 @@ test('removeUnregisteredAppointmentsYesterday: exits without error when sheets h
 
 test('triggers: cleanupSentStatusProperties and removeUnregisteredAppointmentsYesterday run at different times', () => {
   const { ctx, state } = loadGas();
-  ctx.setupDailyCleanupTrigger();
-  ctx.setupDailyCleanupYesterdayTrigger();
+  ctx.setupDailyCleanupTrigger_();
+  ctx.setupDailyCleanupYesterdayTrigger_();
 
   const cleanupTrigger = state.triggers.find((t) => t.handler === 'cleanupSentStatusProperties');
   const yesterdayTrigger = state.triggers.find((t) => t.handler === 'removeUnregisteredAppointmentsYesterday');

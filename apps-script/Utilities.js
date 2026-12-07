@@ -1,4 +1,4 @@
-function updateSentStatus(eventId, isChecked, type) {
+function updateSentStatus_(eventId, isChecked, type) {
   const props = PropertiesService.getScriptProperties();
   const key = type ? `${type}_${eventId}` : eventId;
 
@@ -15,7 +15,7 @@ function updateSentStatus(eventId, isChecked, type) {
   return { success: true };
 }
 
-function getSentStatus(eventId, type) {
+function getSentStatus_(eventId, type) {
   const props = PropertiesService.getScriptProperties();
   if (type) {
     return props.getProperty(`${type}_${eventId}`) !== null;
@@ -29,7 +29,7 @@ function getSentIds_() {
   return new Set(keys);
 }
 
-function calculateDateRange(dayType) {
+function calculateDateRange_(dayType) {
   const today = new Date();
 
   const startDate = new Date(today);
@@ -66,7 +66,7 @@ function calculateDateRange(dayType) {
   return { startDate, endDate };
 }
 
-function formatDate(date, format) {
+function formatDate_(date, format) {
 
   return Utilities.formatDate(date, Session.getScriptTimeZone(), format);
 }
@@ -76,17 +76,17 @@ function stripStatusPrefixes_(text) {
   return text.replace(/^\s*\[(?:OK|SPOSTARE|CONFERMATO|ANNULLATO)\]\s*/i, '');
 }
 
-function formatContactName(eventTitle) {
+function formatContactName_(eventTitle) {
   const strippedTitle = stripStatusPrefixes_(eventTitle).trim();
-  const wordsToRemove = getWordsToRemove();
-  let contactName = removeTrailingWords(strippedTitle, wordsToRemove);
-  return cleanWhitespace(contactName);
+  const wordsToRemove = getWordsToRemove_();
+  let contactName = removeTrailingWords_(strippedTitle, wordsToRemove);
+  return cleanWhitespace_(contactName);
 }
 
-function getWordsToRemove() {
+function getWordsToRemove_() {
   try {
 
-    const wordsJson = getConfig(CONFIG_KEYS.WORDS_TO_REMOVE, '[]');
+    const wordsJson = getConfig_(CONFIG_KEYS.WORDS_TO_REMOVE, '[]');
     const words = JSON.parse(wordsJson);
     return Array.isArray(words) ? words : [];
 
@@ -99,7 +99,7 @@ function getWordsToRemove() {
 }
 
 
-function removeTrailingWords(text, words) {
+function removeTrailingWords_(text, words) {
   let result = text;
 
   for (const word of words) {
@@ -116,17 +116,17 @@ function removeTrailingWords(text, words) {
   return result;
 }
 
-function cleanWhitespace(text) {
+function cleanWhitespace_(text) {
 
   return text.replace(/\s+/g, " ").trim();
 }
 
-function extractFirstName(fullName) {
+function extractFirstName_(fullName) {
 
   return fullName ? fullName.split(" ")[0] : "";
 }
 
-function personalizeMessage(template, firstName, date, time, link) {
+function personalizeMessage_(template, firstName, date, time, link) {
   let msg = (template || "")
     .replace("%NOME%", firstName || "")
     .replace("%DATA%", date || "")
@@ -145,12 +145,12 @@ function personalizeMessage(template, firstName, date, time, link) {
   return msg;
 }
 
-function createWhatsAppLink(phoneNumber, message) {
+function createWhatsAppLink_(phoneNumber, message) {
 
   return `https://wa.me/${phoneNumber}?text=${encodeURIComponent(message)}`;
 }
 
-function logAndReturnNull(message) {
+function logAndReturnNull_(message) {
 
   Logger.log(message);
 

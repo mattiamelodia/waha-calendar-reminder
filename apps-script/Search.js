@@ -1,9 +1,9 @@
-function searchInPeople(contactName) {
+function searchInPeople_(contactName) {
 
   const result = { contactsFound: 0, phoneNumber: null, numberType: null, status: "not_found" };
 
   if (!contactName?.trim()) {
-    Logger.log("searchInPeople chiamata con nome contatto vuoto. Ritorno risultato predefinito.");
+    Logger.log("searchInPeople_ chiamata con nome contatto vuoto. Ritorno risultato predefinito.");
     return result;
   }
 
@@ -28,7 +28,7 @@ function searchInPeople(contactName) {
 
     const matches = results
       .map(({ person }) => person)
-      .filter((person) => person?.names?.some((n) => namesMatch(n?.displayName, contactName)));
+      .filter((person) => person?.names?.some((n) => namesMatch_(n?.displayName, contactName)));
 
     if (matches.length === 0) {
       Logger.log(`Nessuna corrispondenza per il nome "${contactName}" trovata tra i risultati API.`);
@@ -48,7 +48,7 @@ function searchInPeople(contactName) {
       return result;
     }
 
-    const distinctNumbers = new Set(phones.map((p) => formatPhoneNumber(p.value) || p.value));
+    const distinctNumbers = new Set(phones.map((p) => formatPhoneNumber_(p.value) || p.value));
 
     if (distinctNumbers.size > 1) {
       Logger.log(`Omonimi con numeri diversi per "${contactName}": nessuna scelta automatica.`);
@@ -72,10 +72,10 @@ function searchInPeople(contactName) {
   return result;
 }
 
-function searchInSheets(searchTerm) {
+function searchInSheets_(searchTerm) {
   try {
 
-    const sheet = getClientSheet(CONFIG_KEYS.ALL_CLIENTS_SHEET_NAME);
+    const sheet = getClientSheet_(CONFIG_KEYS.ALL_CLIENTS_SHEET_NAME);
 
     const data = sheet.getDataRange().getDisplayValues();
 
@@ -89,7 +89,7 @@ function searchInSheets(searchTerm) {
         return clientName.includes(searchTerm?.toLowerCase() || "");
       })
 
-      .map((row) => createClientObject(row));
+      .map((row) => createClientObject_(row));
 
     Logger.log("Clienti trovati tramite ricerca nel foglio: " + JSON.stringify(matchedClients));
 

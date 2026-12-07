@@ -20,15 +20,15 @@ function emptySheets() {
   };
 }
 
-test('(a) getClientSheet reuses spreadsheet handle: 5 calls -> state.openByIdCalls === 1', () => {
+test('(a) getClientSheet_ reuses spreadsheet handle: 5 calls -> state.openByIdCalls === 1', () => {
   const { ctx, state } = loadGas({ props: { SHEET_ID: 'fake-id' } });
   for (let i = 0; i < 5; i++) {
-    ctx.getClientSheet(CLIENTS);
+    ctx.getClientSheet_(CLIENTS);
   }
   assert.strictEqual(state.openByIdCalls, 1);
 });
 
-test('(b) quickCheckSync() with cache equal to calendar -> state.writes === 0', () => {
+test('(b) quickCheckSync_() with cache equal to calendar -> state.writes === 0', () => {
   const now = new Date('2026-10-04T10:00:00+02:00');
   const evt = { id: 'evt-1@google.com', title: 'Maria Bianchi', start: new Date('2026-10-05T10:30:00+02:00') };
   const { ctx, state } = loadGas({
@@ -41,7 +41,7 @@ test('(b) quickCheckSync() with cache equal to calendar -> state.writes === 0', 
     },
   });
 
-  const res = ctx.quickCheckSync();
+  const res = ctx.quickCheckSync_();
   assert.strictEqual(res, false);
   assert.strictEqual(state.writes, 0);
 });
@@ -60,7 +60,7 @@ test('(c) 20 phone updates -> batch update on clients sheet with setColumnValues
     },
   });
 
-  const sheet = ctx.getClientSheet(CLIENTS);
+  const sheet = ctx.getClientSheet_(CLIENTS);
   state.setValuesCalls = 0; // reset counter
 
   ctx.setColumnValues_(sheet, 2, updates);
@@ -76,7 +76,7 @@ test('(d) 10 new appointments -> single setValues via appendRows_', () => {
     sheets: emptySheets(),
   });
 
-  const sheet = ctx.getClientSheet(APPOINTMENTS);
+  const sheet = ctx.getClientSheet_(APPOINTMENTS);
   state.setValuesCalls = 0;
 
   const newRows = [];
@@ -89,7 +89,7 @@ test('(d) 10 new appointments -> single setValues via appendRows_', () => {
   assert.strictEqual(state.sheets[APPOINTMENTS].length, 11);
 });
 
-test('(e) getSentIds_() matches getSentStatus for present and absent keys', () => {
+test('(e) getSentIds_() matches getSentStatus_ for present and absent keys', () => {
   const { ctx } = loadGas({
     props: {
       'evt-1@google.com': 'SENT',
@@ -100,9 +100,9 @@ test('(e) getSentIds_() matches getSentStatus for present and absent keys', () =
 
   const sentIds = ctx.getSentIds_();
   assert.strictEqual(sentIds.constructor.name, 'Set');
-  assert.strictEqual(sentIds.has('evt-1@google.com'), ctx.getSentStatus('evt-1@google.com'));
-  assert.strictEqual(sentIds.has('evt-2@google.com'), ctx.getSentStatus('evt-2@google.com'));
-  assert.strictEqual(sentIds.has('evt-3@google.com'), ctx.getSentStatus('evt-3@google.com'));
+  assert.strictEqual(sentIds.has('evt-1@google.com'), ctx.getSentStatus_('evt-1@google.com'));
+  assert.strictEqual(sentIds.has('evt-2@google.com'), ctx.getSentStatus_('evt-2@google.com'));
+  assert.strictEqual(sentIds.has('evt-3@google.com'), ctx.getSentStatus_('evt-3@google.com'));
 });
 
 test('(f) recordRun_ aggregates runs, ms and errors in RUNSTATS_<yyyy-MM-dd>', () => {
@@ -146,7 +146,7 @@ test('isQuietHours_: returns true during night hours (22:00-06:59) and false dur
   assert.strictEqual(ctx.isQuietHours_(new Date('2026-10-04T21:59:00+02:00')), false);
 });
 
-test('quickCheckSync: skips phone retry during quiet hours (e.g. 03:00 AM)', () => {
+test('quickCheckSync_: skips phone retry during quiet hours (e.g. 03:00 AM)', () => {
   const now = new Date('2026-10-04T03:00:00+02:00'); // 3:00 AM Europe/Rome
   const evt = { id: 'evt-1@google.com', title: 'Mario Rossi', start: new Date('2026-10-05T10:00:00+02:00') };
   const { ctx, state } = loadGas({
@@ -164,8 +164,8 @@ test('quickCheckSync: skips phone retry during quiet hours (e.g. 03:00 AM)', () 
   });
 
   // At 3:00 AM, even though cache has empty phone and retry interval elapsed,
-  // quickCheckSync must return false (no fullSync triggered).
-  const result = ctx.quickCheckSync();
+  // quickCheckSync_ must return false (no fullSync_ triggered).
+  const result = ctx.quickCheckSync_();
   assert.strictEqual(result, false);
   assert.strictEqual(state.writes, 0);
 });
@@ -204,7 +204,7 @@ test('deleteRowsBatch_: groups contiguous row deletions and deletes bottom-up', 
     },
   });
 
-  const sheet = ctx.getClientSheet(APPOINTMENTS);
+  const sheet = ctx.getClientSheet_(APPOINTMENTS);
   // Delete rows 3 and 4 (contiguous), plus row 6
   ctx.deleteRowsBatch_(sheet, [3, 4, 6]);
 

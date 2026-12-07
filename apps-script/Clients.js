@@ -23,12 +23,12 @@ function setColumnValues_(sheet, colIndex, updates) {
   range.setValues(values);
 }
 
-function initClientDatabase() {
+function initClientDatabase_() {
   if (cachedSpreadsheet_) {
     return cachedSpreadsheet_;
   }
 
-  const spreadsheetId = getConfig(CONFIG_KEYS.SHEET_ID, null);
+  const spreadsheetId = getConfig_(CONFIG_KEYS.SHEET_ID, null);
 
   try {
 
@@ -41,23 +41,23 @@ function initClientDatabase() {
     const ss = SpreadsheetApp.create("WhatsApp Reminder - Database Clienti");
     Logger.log(`Nuovo database creato con ID: ${ss.getId()}`);
 
-    let sheet = ss.getActiveSheet().setName(CONFIG_KEYS.ALL_CLIENTS_SHEET_NAME);
+    let sheet = ss.getActiveSheet().setName(resolveSheetName_(ss, CONFIG_KEYS.ALL_CLIENTS_SHEET_NAME));
     sheet.appendRow([
       "Nome",
       "Telefono",
       "Ultimo Appuntamento",
       "Appuntamenti Totali",
     ]);
-    Logger.log(`Foglio "${CONFIG_KEYS.ALL_CLIENTS_SHEET_NAME}" configurato.`);
+    Logger.log(`Foglio "${sheet.getName()}" configurato.`);
 
-    sheet = ss.insertSheet(CONFIG_KEYS.ALL_APPOINTMENTS_SHEET_NAME);
+    sheet = ss.insertSheet(resolveSheetName_(ss, CONFIG_KEYS.ALL_APPOINTMENTS_SHEET_NAME));
     sheet.appendRow([
       "ID Appuntamento",
       "Nome Cliente",
       "Data",
       "Ora"
     ]);
-    Logger.log(`Foglio "${CONFIG_KEYS.ALL_APPOINTMENTS_SHEET_NAME}" configurato.`);
+    Logger.log(`Foglio "${sheet.getName()}" configurato.`);
 
     PropertiesService.getScriptProperties().setProperty(
       CONFIG_KEYS.SHEET_ID,
@@ -78,10 +78,10 @@ function initClientDatabase() {
   }
 }
 
-function getAllClientNames() {
+function getAllClientNames_() {
 
-  const sheetId = getConfig(CONFIG_KEYS.SHEET_ID, null);
-  const sheetName = getConfig(CONFIG_KEYS.ALL_CLIENTS_SHEET_NAME, null);
+  const sheetId = getConfig_(CONFIG_KEYS.SHEET_ID, null);
+  const sheetName = getConfig_(CONFIG_KEYS.ALL_CLIENTS_SHEET_NAME, DEFAULT_SHEET_NAMES.ALL_CLIENTS_SHEET_NAME);
 
   if (!sheetId || !sheetName) {
     Logger.log(
@@ -93,7 +93,7 @@ function getAllClientNames() {
   try {
 
     const ss = SpreadsheetApp.openById(sheetId);
-    const sheet = ss.getSheetByName(sheetName);
+    const sheet = ss.getSheetByName(resolveSheetName_(ss, CONFIG_KEYS.ALL_CLIENTS_SHEET_NAME));
 
     if (!sheet) {
       Logger.log(
@@ -130,41 +130,40 @@ function getAllClientNames() {
   }
 }
 
-function getClientSheet(sheetName) {
+// Nome effettivo di una scheda, a partire dalla chiave di configurazione.
+// Le installazioni precedenti hanno schede chiamate come la chiave stessa: se esistono, contengono i dati.
+function resolveSheetName_(ss, key) {
+  if (ss.getSheetByName(key)) return key;
+  return getConfig_(key, null) || DEFAULT_SHEET_NAMES[key];
+}
 
-  const ss = initClientDatabase();
+function getClientSheet_(key) {
+
+  const ss = initClientDatabase_();
+  const sheetName = resolveSheetName_(ss, key);
 
   let sheet = ss.getSheetByName(sheetName);
 
   if (!sheet) {
     Logger.log(`Foglio "${sheetName}" non trovato. Creazione in corso...`);
     sheet = ss.insertSheet(sheetName);
-    Logger.log(`Foglio "${sheetName}" creato.`);
 
-    if (sheetName === CONFIG_KEYS.ALL_CLIENTS_SHEET_NAME) {
-
-      sheet.appendRow([
-        "Nome",
-        "Telefono",
-        "Ultimo Appuntamento",
-        "Appuntamenti Totali",
-      ]);
-      Logger.log(`Intestazione aggiunta al foglio "${sheetName}".`);
-    } else if (sheetName === CONFIG_KEYS.ALL_APPOINTMENTS_SHEET_NAME) {
-
-      sheet.appendRow(["ID Appuntamento", "Nome Cliente", "Data", "Ora"]);
-      Logger.log(`Intestazione aggiunta al foglio "${sheetName}".`);
-    }
-
+    const headers = {
+      [CONFIG_KEYS.ALL_CLIENTS_SHEET_NAME]: ["Nome", "Telefono", "Ultimo Appuntamento", "Appuntamenti Totali"],
+      [CONFIG_KEYS.ALL_APPOINTMENTS_SHEET_NAME]: ["ID Appuntamento", "Nome Cliente", "Data", "Ora"],
+      [CONFIG_KEYS.CACHED_APPOINTMENTS_SHEET_NAME]: ["ID Appuntamento", "Nome Cliente", "Telefono", "Data", "Ora"]
+    };
+    sheet.appendRow(headers[key]);
+    Logger.log(`Foglio "${sheetName}" creato con intestazione.`);
   }
 
   return sheet;
 }
 
-function getClientsPage(page = 1) {
+function getClientsPage_(page = 1) {
   try {
 
-    const sheet = getClientSheet(CONFIG_KEYS.ALL_CLIENTS_SHEET_NAME);
+    const sheet = getClientSheet_(CONFIG_KEYS.ALL_CLIENTS_SHEET_NAME);
 
     const data = sheet.getDataRange().getDisplayValues();
 
@@ -181,7 +180,7 @@ function getClientsPage(page = 1) {
 
     const pageClients = clients
       .slice(startIndex, endIndex)
-      .map((row) => createClientObject(row));
+      .map((row) => createClientObject_(row));
 
     return {
       clients: pageClients,
@@ -199,12 +198,12 @@ function getClientsPage(page = 1) {
   }
 }
 
-function saveClient(clientData, clientsSheet, clientsMap, existingClientNamesSet, appointmentsSheetName) {
+function saveClient_(clientData, clientsSheet, clientsMap, existingClientNamesSet, appointmentsSheetName) {
 
   const clientNameLower = clientData.name?.trim().toLowerCase();
 
   if (!clientNameLower) {
-    Logger.log("saveClient chiamato con nome cliente vuoto o non valido. Operazione annullata.");
+    Logger.log("saveClient_ chiamato con nome cliente vuoto o non valido. Operazione annullata.");
     return clientData;
   }
 
@@ -212,7 +211,7 @@ function saveClient(clientData, clientsSheet, clientsMap, existingClientNamesSet
 
     const existingClient = clientsMap.get(clientNameLower);
 
-    Logger.log(`saveClient - Cliente '${clientNameLower}' existing in map: ${!!existingClient}`);
+    Logger.log(`saveClient_ - Cliente '${clientNameLower}' existing in map: ${!!existingClient}`);
 
     if (existingClient) {
 
@@ -266,19 +265,19 @@ function saveClient(clientData, clientsSheet, clientsMap, existingClientNamesSet
   }
 }
 
-function createClientObject(rowData) {
+function createClientObject_(rowData) {
 
   return {
     name: rowData[0],
-    formattedPhone: formatPhoneForDisplay(rowData[1]?.toString() || ""),
+    formattedPhone: formatPhoneForDisplay_(rowData[1]?.toString() || ""),
     lastVisit: rowData[2] || "",
     totalVisits: rowData[3] || 0,
   };
 }
 
-function sortAppointmentsByDate() {
+function sortAppointmentsByDate_() {
 
-  const sheet = getClientSheet(CONFIG_KEYS.ALL_APPOINTMENTS_SHEET_NAME);
+  const sheet = getClientSheet_(CONFIG_KEYS.ALL_APPOINTMENTS_SHEET_NAME);
 
   const lastRow = sheet.getLastRow();
   const lastColumn = sheet.getLastColumn();
@@ -297,9 +296,9 @@ function sortAppointmentsByDate() {
   Logger.log(`Foglio "${CONFIG_KEYS.ALL_APPOINTMENTS_SHEET_NAME}" ordinato per data decrescente.`);
 }
 
-function sortCacheAppointmentsByDate() {
+function sortCacheAppointmentsByDate_() {
 
-  const sheet = getClientSheet(CONFIG_KEYS.CACHED_APPOINTMENTS_SHEET_NAME);
+  const sheet = getClientSheet_(CONFIG_KEYS.CACHED_APPOINTMENTS_SHEET_NAME);
 
   const lastRow = sheet.getLastRow();
   const lastColumn = sheet.getLastColumn();
@@ -318,9 +317,9 @@ function sortCacheAppointmentsByDate() {
   Logger.log(`Foglio "${CONFIG_KEYS.CACHED_APPOINTMENTS_SHEET_NAME}" ordinato per data decrescente.`);
 }
 
-function sortClientsByName() {
+function sortClientsByName_() {
 
-  const sheet = getClientSheet(CONFIG_KEYS.ALL_CLIENTS_SHEET_NAME);
+  const sheet = getClientSheet_(CONFIG_KEYS.ALL_CLIENTS_SHEET_NAME);
 
   const lastRow = sheet.getLastRow();
   const lastColumn = sheet.getLastColumn();
@@ -336,10 +335,10 @@ function sortClientsByName() {
   Logger.log(`Foglio "${CONFIG_KEYS.ALL_CLIENTS_SHEET_NAME}" ordinato per nome alfabetico.`);
 }
 
-function getClientHistory(clientName) {
+function getClientHistory_(clientName) {
   try {
 
-    const sheet = getClientSheet(CONFIG_KEYS.ALL_APPOINTMENTS_SHEET_NAME);
+    const sheet = getClientSheet_(CONFIG_KEYS.ALL_APPOINTMENTS_SHEET_NAME);
 
     const data = sheet.getDataRange().getDisplayValues();
 
@@ -355,7 +354,7 @@ function getClientHistory(clientName) {
 
       .map((row) => ({
 
-        date: formatDate(new Date(row[2]), "dd/MM/yyyy") || "",
+        date: formatDate_(new Date(row[2]), "dd/MM/yyyy") || "",
 
         time: row[3] || "",
       }));
@@ -371,7 +370,7 @@ function getClientHistory(clientName) {
 
 function archiveRemovedClients_(rows) {
   if (!rows || rows.length === 0) return;
-  const ss = initClientDatabase();
+  const ss = initClientDatabase_();
   let sheet = ss.getSheetByName(ARCHIVE_SHEET_NAME);
   if (!sheet) {
     sheet = ss.insertSheet(ARCHIVE_SHEET_NAME);
@@ -385,11 +384,11 @@ function archiveRemovedClients_(rows) {
   }
 }
 
-function removeClientsWithoutPhone() {
-  const clientSheet = getClientSheet(CONFIG_KEYS.ALL_CLIENTS_SHEET_NAME);
+function removeClientsWithoutPhone_() {
+  const clientSheet = getClientSheet_(CONFIG_KEYS.ALL_CLIENTS_SHEET_NAME);
   const clientData = clientSheet.getDataRange().getValues();
 
-  const cacheSheet = getClientSheet(CONFIG_KEYS.CACHED_APPOINTMENTS_SHEET_NAME);
+  const cacheSheet = getClientSheet_(CONFIG_KEYS.CACHED_APPOINTMENTS_SHEET_NAME);
   const cacheData = cacheSheet.getDataRange().getDisplayValues();
   const namesInCache = new Set();
   for (let i = 1; i < cacheData.length; i++) {
@@ -401,7 +400,7 @@ function removeClientsWithoutPhone() {
 
   const rowsToDelete = [];
   const rowsToArchive = [];
-  const todayStr = formatDate(new Date(), "yyyy-MM-dd");
+  const todayStr = formatDate_(new Date(), "yyyy-MM-dd");
 
   for (let i = 1; i < clientData.length; i++) {
     const phone = clientData[i][CLIENTS_COL_PHONE];

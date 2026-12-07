@@ -15,36 +15,36 @@ const cases = [
 ];
 
 for (const [input, expected] of cases) {
-  test(`formatPhoneNumber(${JSON.stringify(input)}) -> ${JSON.stringify(expected)}`, () => {
+  test(`formatPhoneNumber_(${JSON.stringify(input)}) -> ${JSON.stringify(expected)}`, () => {
     const { ctx } = loadGas();
-    assert.strictEqual(ctx.formatPhoneNumber(input), expected);
+    assert.strictEqual(ctx.formatPhoneNumber_(input), expected);
   });
 }
 
-test('formatPhoneNumber: undefined -> null', () => {
+test('formatPhoneNumber_: undefined -> null', () => {
   const { ctx } = loadGas();
-  assert.strictEqual(ctx.formatPhoneNumber(undefined), null);
+  assert.strictEqual(ctx.formatPhoneNumber_(undefined), null);
 });
 
-test('formatPhoneNumber: dots and slashes are stripped', () => {
+test('formatPhoneNumber_: dots and slashes are stripped', () => {
   const { ctx } = loadGas();
-  assert.strictEqual(ctx.formatPhoneNumber('347.123/4567'), '393471234567');
+  assert.strictEqual(ctx.formatPhoneNumber_('347.123/4567'), '393471234567');
 });
 
-test('formatPhoneNumber: a number with stray letters is never guessed', () => {
+test('formatPhoneNumber_: a number with stray letters is never guessed', () => {
   const { ctx } = loadGas();
-  assert.strictEqual(ctx.formatPhoneNumber('+39 347 123 4567 abc'), null);
+  assert.strictEqual(ctx.formatPhoneNumber_('+39 347 123 4567 abc'), null);
 });
 
-test('formatPhoneNumber: COUNTRY_CODE=41 does not break an already-international input', () => {
+test('formatPhoneNumber_: COUNTRY_CODE=41 does not break an already-international input', () => {
   const { ctx } = loadGas({ props: { COUNTRY_CODE: '41' } });
-  assert.strictEqual(ctx.formatPhoneNumber('+39 347 123 4567'), '393471234567');
-  assert.strictEqual(ctx.formatPhoneNumber('0044 7911 123456'), '447911123456');
+  assert.strictEqual(ctx.formatPhoneNumber_('+39 347 123 4567'), '393471234567');
+  assert.strictEqual(ctx.formatPhoneNumber_('0044 7911 123456'), '447911123456');
 });
 
-test('formatPhoneForDisplay: Italian, foreign and empty', () => {
+test('formatPhoneForDisplay_: Italian, foreign and empty', () => {
   const { ctx } = loadGas();
-  assert.strictEqual(ctx.formatPhoneForDisplay('393471234567'), '+39 347 123 4567');
-  assert.strictEqual(ctx.formatPhoneForDisplay('41791234567'), '+41791234567');
-  assert.strictEqual(ctx.formatPhoneForDisplay(''), '');
+  assert.strictEqual(ctx.formatPhoneForDisplay_('393471234567'), '+39 347 123 4567');
+  assert.strictEqual(ctx.formatPhoneForDisplay_('41791234567'), '+41791234567');
+  assert.strictEqual(ctx.formatPhoneForDisplay_(''), '');
 });

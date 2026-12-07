@@ -1,63 +1,21 @@
-function cleanupSentStatusProperties() {
+function cleanupSentStatusProperties(e) {
+  assertOwner_(e);
   const lockResult = withScriptLock_(20000, () => {
-    removeClientsWithoutPhone();
+    removeClientsWithoutPhone_();
     checkQuotaUsage_();
 
-    const relevantEvents = [
-      ...getReminderDataForDay("tomorrow"),
-      ...getReminderDataForDay("dayAfterTomorrow"),
-    ];
-
-    const relevantEventIds = relevantEvents.map((e) => e.id);
+    // I segni "già inviato" restano finché l'appuntamento non è passato, per non ripetere i messaggi.
+    const upcomingIds = new Set(getUpcomingEvents_().map((ev) => ev.getId()));
 
     const props = PropertiesService.getScriptProperties();
-    const allProperties = props.getProperties();
-    const allPropertyKeys = Object.keys(allProperties);
-
-    const calendarEventKeys = allPropertyKeys.filter((key) =>
-      key.includes("@google.com")
+    const calendarEventKeys = Object.keys(props.getProperties()).filter((key) => key.includes("@google.com"));
+    const keysToDelete = calendarEventKeys.filter(
+      (key) => !upcomingIds.has(key.replace(/^(confirm_|final_|EVENT_CONFIRM_)/, ""))
     );
-    Logger.log(`Trovate ${calendarEventKeys.length} proprietà candidate come Event ID di Google Calendar su un totale di ${allPropertyKeys.length} proprietà.`);
-
-    const keysToDelete = calendarEventKeys.filter((key) => {
-      const rawId = key.replace(/^(confirm_|reminder_)/, "");
-      return !relevantEventIds.includes(rawId);
-    });
-
-    const keysAlreadyIn = calendarEventKeys.filter((key) => {
-      const rawId = key.replace(/^(confirm_|reminder_)/, "");
-      return relevantEventIds.includes(rawId);
-    });
-
-    if (keysToDelete.length > 0) {
-      Logger.log(`Eliminazione di ${keysToDelete.length} proprietà obsolete (eventi non più rilevanti)...`);
-      for (const key of keysToDelete) {
-        props.deleteProperty(key);
-      }
-      Logger.log(
-        `Pulizia completata: eliminate ${keysToDelete.length} proprietà obsolete di ${calendarEventKeys.length} proprietà totali di eventi del calendario identificate.`
-      );
-    } else {
-
-      Logger.log(
-        `Nessuna proprietà obsoleta da eliminare. Trovate ${calendarEventKeys.length} proprietà di eventi del calendario identificate.`
-      );
+    for (const key of keysToDelete) {
+      props.deleteProperty(key);
     }
-
-    if (keysAlreadyIn.length > 0) {
-      Logger.log(`Reset di ${keysAlreadyIn.length} proprietà per eventi ancora rilevanti...`);
-      for (const key of keysAlreadyIn) {
-        props.deleteProperty(key);
-      }
-      Logger.log(
-        `Reset completato: eliminate ${keysAlreadyIn.length} proprietà di ${calendarEventKeys.length} proprietà totali di eventi del calendario identificate (corrispondenti a eventi ancora rilevanti).`
-      );
-    } else {
-
-      Logger.log(
-        `Nessuna proprietà da resettare per eventi ancora rilevanti. Trovate ${calendarEventKeys.length} proprietà di eventi del calendario identificate.`
-      );
-    }
+    Logger.log(`Pulizia segni di invio: eliminate ${keysToDelete.length} proprietà su ${calendarEventKeys.length}.`);
 
     // Pulizia periodica di tutte le proprietà temporanee (SHORT_*, RUNSTATS_* > 7gg, CONFIRM_* > 3gg)
     cleanupObsoleteProperties_();
@@ -72,34 +30,14 @@ function cleanupSentStatusProperties() {
   return lockResult.ran ? lockResult.value : null;
 }
 
-function getAllRelevantEvents() {
-
-  const calendar = getCalendar();
-  if (!calendar) {
-    Logger.log("Impossibile ottenere l'oggetto Calendar. Ritorno array vuoto.");
-    return [];
-  }
-
-  const tomorrowRange = calculateDateRange("tomorrow");
-
-  const tomorrowEvents = calendar.getEvents(
-    tomorrowRange.startDate,
-    tomorrowRange.endDate
-  );
-  Logger.log(`Trovati ${tomorrowEvents.length} eventi per domani.`);
-
-  const dayAfterTomorrowRange = calculateDateRange("dayAfterTomorrow");
-
-  const dayAfterTomorrowEvents = calendar.getEvents(
-    dayAfterTomorrowRange.startDate,
-    dayAfterTomorrowRange.endDate
-  );
-  Logger.log(`Trovati ${dayAfterTomorrowEvents.length} eventi per dopodomani.`);
-
-  return [...tomorrowEvents, ...dayAfterTomorrowEvents];
+// Eventi da oggi in avanti, entro la finestra in cui l'app può inviare messaggi.
+// Se il calendario non è accessibile l'errore ferma la pulizia: meglio non cancellare nulla.
+function getUpcomingEvents_() {
+  const days = Math.max(3, parseInt(getConfig_(CONFIG_KEYS.CONFIRMATION_DAYS_IN_ADVANCE, '1'), 10) || 0);
+  return getCalendar_().getEvents(calculateDateRange_("today").startDate, calculateDateRange_(days).endDate);
 }
 
-function setupDailyCleanupTrigger() {
+function setupDailyCleanupTrigger_() {
   Logger.log("Configurazione trigger giornaliero per cleanupSentStatusProperties...");
 
   const triggers = ScriptApp.getProjectTriggers();
@@ -125,10 +63,11 @@ function setupDailyCleanupTrigger() {
 }
 
 
-function removeUnregisteredAppointmentsYesterday() {
+function removeUnregisteredAppointmentsYesterday(e) {
+  assertOwner_(e);
   return withScriptLock_(20000, () => {
-    const sheetAppuntamenti = getClientSheet(CONFIG_KEYS.ALL_APPOINTMENTS_SHEET_NAME);
-    const sheetClienti = getClientSheet(CONFIG_KEYS.ALL_CLIENTS_SHEET_NAME);
+    const sheetAppuntamenti = getClientSheet_(CONFIG_KEYS.ALL_APPOINTMENTS_SHEET_NAME);
+    const sheetClienti = getClientSheet_(CONFIG_KEYS.ALL_CLIENTS_SHEET_NAME);
 
     if (!sheetAppuntamenti || !sheetClienti) {
       Logger.log("Errore: uno dei due fogli non esiste.");
@@ -162,7 +101,7 @@ function removeUnregisteredAppointmentsYesterday() {
 
       if (
         dataAppuntamento instanceof Date &&
-        isSameDay(dataAppuntamento, yesterday) &&
+        isSameDay_(dataAppuntamento, yesterday) &&
         normNome &&
         !nomiClienti.includes(normNome)
       ) {
@@ -178,13 +117,13 @@ function removeUnregisteredAppointmentsYesterday() {
   });
 }
 
-function isSameDay(date1, date2) {
+function isSameDay_(date1, date2) {
   return date1.getFullYear() === date2.getFullYear() &&
     date1.getMonth() === date2.getMonth() &&
     date1.getDate() === date2.getDate();
 }
 
-function setupDailyCleanupYesterdayTrigger() {
+function setupDailyCleanupYesterdayTrigger_() {
   Logger.log("Configurazione trigger giornaliero per removeUnregisteredAppointmentsYesterday...");
 
   const triggers = ScriptApp.getProjectTriggers();

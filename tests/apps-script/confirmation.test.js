@@ -201,13 +201,13 @@ test('doGet: catches unexpected errors and renders error page without throwing',
   assert.ok(output.getContent().includes('Simulated failure'));
 });
 
-test('personalizeMessage: embeds 1-click confirmation link', () => {
+test('personalizeMessage_: embeds 1-click confirmation link', () => {
   const { ctx } = loadGas();
   const template = 'Ciao %NOME%, appuntamento il %DATA% alle %ORE%.';
   const link = 'https://script.google.com/macros/s/app/exec?token=tok123';
 
   // 1. Automatic link append when not explicitly in template
-  const msg1 = ctx.personalizeMessage(template, 'Maria', '05/10/2026', '15:00', link);
+  const msg1 = ctx.personalizeMessage_(template, 'Maria', '05/10/2026', '15:00', link);
   assert.ok(msg1.includes('Maria'));
   assert.ok(msg1.includes('15:00'));
   assert.ok(msg1.includes(link));
@@ -215,19 +215,19 @@ test('personalizeMessage: embeds 1-click confirmation link', () => {
 
   // 2. Explicit %LINK% placeholder
   const templateWithPlaceholder = 'Ciao %NOME%! Clicca qui: %LINK%';
-  const msg2 = ctx.personalizeMessage(templateWithPlaceholder, 'Giulia', '05/10/2026', '16:00', link);
+  const msg2 = ctx.personalizeMessage_(templateWithPlaceholder, 'Giulia', '05/10/2026', '16:00', link);
   assert.equal(msg2, 'Ciao Giulia! Clicca qui: ' + link);
 });
 
-test('salon settings: getSalonSettings and saveSalonSettings', () => {
+test('salon settings: getSalonSettings_ and saveSalonSettings_', () => {
   const { ctx } = loadGas();
-  const defaults = ctx.getSalonSettings();
+  const defaults = ctx.getSalonSettings_();
   assert.equal(defaults.salonName, 'Appuntamenti');
   assert.equal(defaults.wahaSession, 'default');
   assert.equal(defaults.confirmationDays, 1);
   assert.equal(defaults.finalReminderEnabled, true);
 
-  const res = ctx.saveSalonSettings({
+  const res = ctx.saveSalonSettings_({
     salonName: 'Centro Estetico Venere',
     salonLogoUrl: 'https://example.com/logo.png',
     wahaSession: 'studio_mario',
@@ -240,7 +240,7 @@ test('salon settings: getSalonSettings and saveSalonSettings', () => {
   });
 
   assert.equal(res.success, true);
-  const updated = ctx.getSalonSettings();
+  const updated = ctx.getSalonSettings_();
   assert.equal(updated.salonName, 'Centro Estetico Venere');
   assert.equal(updated.salonLogoUrl, 'https://example.com/logo.png');
   assert.equal(updated.wahaSession, 'studio_mario');
@@ -250,13 +250,13 @@ test('salon settings: getSalonSettings and saveSalonSettings', () => {
   assert.equal(updated.messageTemplateFinal, 'Promemoria finale');
 });
 
-test('calculateDateRange: handles in3days and numeric offsets', () => {
+test('calculateDateRange_: handles in3days and numeric offsets', () => {
   const { ctx } = loadGas({ now: new Date(2026, 9, 4, 10, 0, 0) });
-  const range3 = ctx.calculateDateRange('in3days');
+  const range3 = ctx.calculateDateRange_('in3days');
   assert.equal(range3.startDate.getDate(), 7); // 4 + 3 = 7
   assert.equal(range3.endDate.getDate(), 8);
 
-  const rangeNum = ctx.calculateDateRange(2);
+  const rangeNum = ctx.calculateDateRange_(2);
   assert.equal(rangeNum.startDate.getDate(), 6); // 4 + 2 = 6
   assert.equal(rangeNum.endDate.getDate(), 7);
 });
@@ -325,7 +325,7 @@ test('shortenUrl_: returns short url when TinyURL succeeds', () => {
   assert.equal(short, 'https://tinyurl.com/abc1234');
 });
 
-test('sendSingleReminderViaWaha: dual mode (confirm with link vs reminder without link)', () => {
+test('sendSingleReminderViaWaha_: dual mode (confirm with link vs reminder without link)', () => {
   const now = new Date(2026, 9, 4, 10, 0, 0);
   const event = seedCalendarEvent({
     id: 'evt-manual-dual',
@@ -351,12 +351,12 @@ test('sendSingleReminderViaWaha: dual mode (confirm with link vs reminder withou
   });
 
   // 1. Invia 'confirm' (1-Click)
-  const resConfirm = ctx.sendSingleReminderViaWaha('evt-manual-dual', 'confirm');
+  const resConfirm = ctx.sendSingleReminderViaWaha_('evt-manual-dual', 'confirm');
   assert.equal(resConfirm.success, true);
   assert.equal(resConfirm.type, 'confirm');
 
   // 2. Invia 'reminder' (Ricordo di cortesia)
-  const resReminder = ctx.sendSingleReminderViaWaha('evt-manual-dual', 'reminder');
+  const resReminder = ctx.sendSingleReminderViaWaha_('evt-manual-dual', 'reminder');
   assert.equal(resReminder.success, true);
   assert.equal(resReminder.type, 'reminder');
 
@@ -374,7 +374,7 @@ test('sendSingleReminderViaWaha: dual mode (confirm with link vs reminder withou
   assert.equal(payloadReminder.session, 'default');
 });
 
-test('getReminderDataForDay: flags confirmationLinksEnabled and finalReminderEnabled correctly', () => {
+test('getReminderDataForDay_: flags confirmationLinksEnabled and finalReminderEnabled correctly', () => {
   const now = new Date(2026, 9, 4, 10, 0, 0);
   const event = seedCalendarEvent({
     id: 'evt-flags-test',
@@ -397,7 +397,7 @@ test('getReminderDataForDay: flags confirmationLinksEnabled and finalReminderEna
     },
   });
 
-  const data = ctx.getReminderDataForDay('tomorrow');
+  const data = ctx.getReminderDataForDay_('tomorrow');
   assert.equal(data.length, 1);
   assert.equal(data[0].confirmationLinksEnabled, false);
   assert.equal(data[0].finalReminderEnabled, true);

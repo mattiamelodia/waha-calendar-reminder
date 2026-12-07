@@ -14,7 +14,7 @@ function notifyOnce_(key, title, message, priority, cooldownMin) {
     return false;
   }
 
-  notifyGotify(title, message, priority);
+  notifyGotify_(title, message, priority);
   props.setProperty(propKey, String(nowMs));
   return true;
 }
@@ -24,15 +24,16 @@ function nextFailStreak_(prev, ok) {
   return (Number(prev) || 0) + 1;
 }
 
-function checkTomorrowNumbers() {
-  const cacheSheet = getClientSheet(CONFIG_KEYS.CACHED_APPOINTMENTS_SHEET_NAME);
+function checkTomorrowNumbers(e) {
+  assertOwner_(e);
+  const cacheSheet = getClientSheet_(CONFIG_KEYS.CACHED_APPOINTMENTS_SHEET_NAME);
   const cacheData = cacheSheet.getDataRange().getDisplayValues();
 
   if (cacheData.length <= 1) return;
 
   const tomorrow = new Date();
   tomorrow.setDate(tomorrow.getDate() + 1);
-  const tomorrowStr = formatDate(tomorrow, "yyyy-MM-dd");
+  const tomorrowStr = formatDate_(tomorrow, "yyyy-MM-dd");
 
   let missingCount = 0;
   for (let i = 1; i < cacheData.length; i++) {
@@ -59,7 +60,7 @@ function checkTomorrowNumbers() {
 function checkQuotaUsage_() {
   const yesterday = new Date();
   yesterday.setDate(yesterday.getDate() - 1);
-  const yesterdayStr = formatDate(yesterday, "yyyy-MM-dd");
+  const yesterdayStr = formatDate_(yesterday, "yyyy-MM-dd");
   const key = `RUNSTATS_${yesterdayStr}`;
 
   const props = PropertiesService.getScriptProperties();
@@ -88,7 +89,8 @@ function checkQuotaUsage_() {
   }
 }
 
-function setupAlertTriggers() {
+function setupAlertTriggers(e) {
+  assertOwner_(e);
   Logger.log("Configurazione trigger per checkTomorrowNumbers (8:30)...");
   const triggers = ScriptApp.getProjectTriggers();
   for (const trigger of triggers) {

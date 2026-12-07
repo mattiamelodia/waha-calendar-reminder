@@ -1,4 +1,8 @@
 <script>
+  function adminKey() {
+    return typeof ADMIN_KEY === "string" ? ADMIN_KEY : "";
+  }
+
   let currentClientPage = 1;
   let currentSalonSettings = {
     confirmationLinksEnabled: true,
@@ -35,7 +39,7 @@
       .withFailureHandler(function (err) {
         console.error("Errore caricamento stato conferma 1-clic:", err);
       })
-      .getConfirmationLinksEnabled();
+      .adminCall(adminKey(), "getConfirmationLinksEnabled", []);
   }
 
   function updatePollToggleUI(isEnabled) {
@@ -65,7 +69,7 @@
         showError("reminders-content", "Errore aggiornamento impostazione conferma 1-clic: " + (err.message || err));
         updatePollToggleUI(isCurrentlyActive);
       })
-      .setConfirmationLinksEnabled(!isCurrentlyActive);
+      .adminCall(adminKey(), "setConfirmationLinksEnabled", [!isCurrentlyActive]);
   }
 
   function removeWarning() {
@@ -177,7 +181,7 @@
     google.script.run
       .withSuccessHandler(updateRemindersContent)
       .withFailureHandler((error) => showError("reminders-content", error))
-      .getReminderDataForDay(day);
+      .adminCall(adminKey(), "getReminderDataForDay", [day]);
   }
 
   function updateRemindersContent(data) {
@@ -337,7 +341,7 @@
           otherBtn.disabled = false;
         }
       })
-      .sendSingleReminderViaWaha(eventId, type || 'confirm');
+      .adminCall(adminKey(), "sendSingleReminderViaWaha", [eventId, type || 'confirm']);
   }
 
   function handleWhatsAppClick(event, eventId, link) {
@@ -379,7 +383,7 @@
         if (checkbox) checkbox.checked = !isChecked;
         if (listItem) listItem.style.opacity = "1";
       })
-      .updateSentStatus(eventId, isChecked);
+      .adminCall(adminKey(), "updateSentStatus", [eventId, isChecked]);
   }
 
   function loadClients(page = 1) {
@@ -390,7 +394,7 @@
     google.script.run
       .withSuccessHandler(displayClients)
       .withFailureHandler((error) => showClientError(error))
-      .getClientsPage(page);
+      .adminCall(adminKey(), "getClientsPage", [page]);
   }
 
   function searchClients(searchTerm) {
@@ -405,7 +409,7 @@
     google.script.run
       .withSuccessHandler(displayClients)
       .withFailureHandler((error) => showClientError(error))
-      .searchInSheets(searchTerm);
+      .adminCall(adminKey(), "searchInSheets", [searchTerm]);
   }
 
   function showClientError(error) {
@@ -554,7 +558,7 @@
         }</div>`;
         console.error("Errore caricamento storico:", error);
       })
-      .getClientHistory(clientName, clientPhone);
+      .adminCall(adminKey(), "getClientHistory", [clientName, clientPhone]);
   }
 
   function populateHistoryPopup(clientName, history) {
@@ -686,7 +690,7 @@
     google.script.run
       .withSuccessHandler(onSyncSuccess)
       .withFailureHandler(onSyncFailure)
-      .forceSyncAndUpdatePhones();
+      .adminCall(adminKey(), "forceSyncAndUpdatePhones", []);
   }
 
   function onSyncSuccess(message) {
@@ -769,7 +773,7 @@
       .withFailureHandler(function (err) {
         console.error("Errore caricamento impostazioni:", err);
       })
-      .getSalonSettings();
+      .adminCall(adminKey(), "getSalonSettings", []);
   }
 
   function onSalonSettingsLoaded(settings) {
@@ -875,7 +879,7 @@
           statusMsg.className = "settings-status-msg error";
         }
       })
-      .saveSalonSettings(newSettings);
+      .adminCall(adminKey(), "saveSalonSettings", [newSettings]);
   }
 
   document.addEventListener("DOMContentLoaded", function () {

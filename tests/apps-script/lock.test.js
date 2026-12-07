@@ -82,7 +82,7 @@ test('syncAppointmentsFromCalendar: when lock is busy, does not write and does n
   assert.deepStrictEqual(state.lock.tryLockCalls, [0]);
 });
 
-test('forceSyncAndUpdatePhones: calls tryLock(30000) and returns busy message if locked', () => {
+test('forceSyncAndUpdatePhones_: calls tryLock(30000) and returns busy message if locked', () => {
   const { ctx, state } = loadGas({
     lockBusy: true,
     sheets: emptySheets(),
@@ -90,13 +90,13 @@ test('forceSyncAndUpdatePhones: calls tryLock(30000) and returns busy message if
     contacts: CONTACTS,
   });
 
-  const msg = ctx.forceSyncAndUpdatePhones();
+  const msg = ctx.forceSyncAndUpdatePhones_();
   assert.strictEqual(msg, 'Sincronizzazione già in corso, riprova tra poco.');
   assert.deepStrictEqual(state.lock.tryLockCalls, [30000]);
   assert.strictEqual(state.writes, 0);
 });
 
-test('forceSyncAndUpdatePhones: calls tryLock(30000) and returns success message if lock acquired', () => {
+test('forceSyncAndUpdatePhones_: calls tryLock(30000) and returns success message if lock acquired', () => {
   const { ctx, state } = loadGas({
     lockBusy: false,
     sheets: emptySheets(),
@@ -104,7 +104,7 @@ test('forceSyncAndUpdatePhones: calls tryLock(30000) and returns success message
     contacts: CONTACTS,
   });
 
-  const msg = ctx.forceSyncAndUpdatePhones();
+  const msg = ctx.forceSyncAndUpdatePhones_();
   assert.strictEqual(msg, 'Sincronizzazione completata con successo!');
   assert.deepStrictEqual(state.lock.tryLockCalls, [30000]);
   assert.strictEqual(state.lock.released, 1);
@@ -118,14 +118,14 @@ test('two consecutive syncs on the same state: no duplicate rows in appointments
     contacts: CONTACTS,
   });
 
-  // First sync runs fullSync
+  // First sync runs fullSync_
   ctx.syncAppointmentsFromCalendar();
   const appRowsFirst = state.sheets[APPOINTMENTS].length;
   const cacheRowsFirst = state.sheets[CACHE].length;
   assert.strictEqual(appRowsFirst, 2); // Header + 1 appointment
   assert.strictEqual(cacheRowsFirst, 2); // Header + 1 appointment
 
-  // Second sync runs quickCheckSync (no changes detected)
+  // Second sync runs quickCheckSync_ (no changes detected)
   ctx.syncAppointmentsFromCalendar();
   assert.strictEqual(state.sheets[APPOINTMENTS].length, appRowsFirst);
   assert.strictEqual(state.sheets[CACHE].length, cacheRowsFirst);

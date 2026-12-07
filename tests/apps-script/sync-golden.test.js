@@ -33,7 +33,7 @@ test('golden (a): two events and two contacts fill clients, appointments and cac
   ];
 
   const { ctx, state } = loadGas({ sheets: emptySheets(), events, contacts });
-  ctx.fullSync(false);
+  ctx.fullSync_(false);
 
   assert.deepStrictEqual(namePhone(state.sheets[CLIENTS]), [
     ['Nome', 'Telefono'],
@@ -65,7 +65,7 @@ test('golden (b): event moved to another time updates appointments and cache row
   ];
 
   const first = loadGas({ sheets: emptySheets(), events, contacts });
-  first.ctx.fullSync(false);
+  first.ctx.fullSync_(false);
 
   const moved = { id: 'evt-maria@google.com', title: 'Maria Bianchi', start: new Date(2026, 9, 5, 11, 0) };
   const second = loadGas({
@@ -74,7 +74,7 @@ test('golden (b): event moved to another time updates appointments and cache row
     events: [moved, events[1]],
     contacts,
   });
-  second.ctx.fullSync(false);
+  second.ctx.fullSync_(false);
 
   assert.deepStrictEqual(second.state.sheets[APPOINTMENTS], [
     APPOINTMENTS_HEADER,
@@ -98,7 +98,7 @@ test('golden (c): event deleted inside window removes appointments and cache row
   ];
 
   const first = loadGas({ sheets: emptySheets(), events, contacts });
-  first.ctx.fullSync(false);
+  first.ctx.fullSync_(false);
 
   const second = loadGas({
     now: new Date(2026, 9, 4, 10, 1),
@@ -106,7 +106,7 @@ test('golden (c): event deleted inside window removes appointments and cache row
     events: [events[0]], // Luca deleted
     contacts,
   });
-  second.ctx.fullSync(false);
+  second.ctx.fullSync_(false);
 
   assert.deepStrictEqual(second.state.sheets[APPOINTMENTS], [
     APPOINTMENTS_HEADER,
@@ -132,7 +132,7 @@ test('golden (d): event titled "Messaggi Appuntamenti" is ignored', () => {
   ];
 
   const { ctx, state } = loadGas({ sheets: emptySheets(), events, contacts });
-  ctx.fullSync(false);
+  ctx.fullSync_(false);
 
   assert.deepStrictEqual(state.sheets[APPOINTMENTS], [
     APPOINTMENTS_HEADER,
@@ -148,7 +148,7 @@ test('golden (d): event titled "Messaggi Appuntamenti" is ignored', () => {
 test('golden (f): client without contact gets empty phone in Clienti and cache', () => {
   const events = [{ id: 'evt-anna@google.com', title: 'Anna Rossi', start: new Date(2026, 9, 6, 9, 0) }];
   const { ctx, state } = loadGas({ sheets: emptySheets(), events, contacts: [] });
-  ctx.fullSync(false);
+  ctx.fullSync_(false);
 
   assert.deepStrictEqual(namePhone(state.sheets[CLIENTS]), [['Nome', 'Telefono'], ['Anna Rossi', '']]);
   assert.deepStrictEqual(state.sheets[CACHE], [
@@ -166,7 +166,7 @@ test('golden: forced sync with changed phone updates Clienti and Cache', () => {
   ];
 
   const first = loadGas({ sheets: emptySheets(), events, contacts: initialContacts });
-  first.ctx.fullSync(false);
+  first.ctx.fullSync_(false);
   assert.deepStrictEqual(namePhone(first.state.sheets[CLIENTS]), [
     ['Nome', 'Telefono'],
     ['Maria Bianchi', '393471234567'],
@@ -183,7 +183,7 @@ test('golden: forced sync with changed phone updates Clienti and Cache', () => {
     events,
     contacts: updatedContacts,
   });
-  unforced.ctx.fullSync(false);
+  unforced.ctx.fullSync_(false);
   assert.deepStrictEqual(namePhone(unforced.state.sheets[CLIENTS]), [
     ['Nome', 'Telefono'],
     ['Maria Bianchi', '393471234567'],
@@ -197,7 +197,7 @@ test('golden: forced sync with changed phone updates Clienti and Cache', () => {
     events,
     contacts: updatedContacts,
   });
-  forced.ctx.fullSync(true);
+  forced.ctx.fullSync_(true);
   assert.deepStrictEqual(namePhone(forced.state.sheets[CLIENTS]), [
     ['Nome', 'Telefono'],
     ['Maria Bianchi', '393479998877'],
@@ -223,7 +223,7 @@ test('golden: new client with event already present in sheet (existing row path)
   ];
 
   const { ctx, state } = loadGas({ sheets, events, contacts });
-  ctx.fullSync(false);
+  ctx.fullSync_(false);
 
   assert.deepStrictEqual(namePhone(state.sheets[CLIENTS]), [
     ['Nome', 'Telefono'],
@@ -245,7 +245,7 @@ test('golden: two events for the same client in calendar', () => {
   ];
 
   const { ctx, state } = loadGas({ sheets: emptySheets(), events, contacts });
-  ctx.fullSync(false);
+  ctx.fullSync_(false);
 
   // Clienti must have only one entry for Maria Bianchi
   assert.deepStrictEqual(namePhone(state.sheets[CLIENTS]), [
@@ -278,7 +278,7 @@ test('golden: two events for the same client with phone update during forced syn
   ];
 
   const first = loadGas({ sheets: emptySheets(), events, contacts: initialContacts });
-  first.ctx.fullSync(false);
+  first.ctx.fullSync_(false);
 
   const updatedContacts = [
     { displayName: 'Maria Bianchi', phones: [{ type: 'mobile', value: '+39 347 222 2222' }] },
@@ -290,7 +290,7 @@ test('golden: two events for the same client with phone update during forced syn
     events,
     contacts: updatedContacts,
   });
-  second.ctx.fullSync(true);
+  second.ctx.fullSync_(true);
 
   assert.deepStrictEqual(namePhone(second.state.sheets[CLIENTS]), [
     ['Nome', 'Telefono'],
@@ -312,7 +312,7 @@ test('resolveClientForEvent_: contract unit tests', () => {
   ];
   const { ctx, state } = loadGas({ sheets: emptySheets(), contacts });
 
-  const clientsSheet = ctx.getClientSheet(CLIENTS);
+  const clientsSheet = ctx.getClientSheet_(CLIENTS);
   const clientsMap = new Map();
   const existingClientNamesSet = new Set();
   const clientPhoneUpdates = new Map();
@@ -324,7 +324,7 @@ test('resolveClientForEvent_: contract unit tests', () => {
     clientPhoneUpdates,
   };
 
-  // Case 1: New client -> calls saveClient, updates clientsMap, returns formatted phone
+  // Case 1: New client -> calls saveClient_, updates clientsMap, returns formatted phone
   const phone1 = ctx.resolveClientForEvent_(sync, 'Mario Rossi', false);
   assert.strictEqual(phone1, '393471112233');
   assert.ok(clientsMap.has('mario rossi'));

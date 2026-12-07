@@ -3,24 +3,25 @@
  * calendar): it only logs. Run it from the Apps Script editor and read the log in "Esecuzioni".
  *
  * Usage: edit the name in diagnoseClientDefault() (exactly as it appears in the calendar event, after the trailing
- * words are removed) and run it. Or call diagnoseClient('Mario Rossi') from your own function.
+ * words are removed) and run it. Or call diagnoseClient_('Mario Rossi') from your own function.
  */
-function diagnoseClientDefault() {
-  diagnoseClient('NOME COGNOME');
+function diagnoseClientDefault(e) {
+  assertOwner_(e);
+  diagnoseClient_('NOME COGNOME');
 }
 
-function diagnoseClient(name) {
+function diagnoseClient_(name) {
   const norm = (s) => (s || '').trim().toLowerCase();
   Logger.log(`=== DIAGNOSI per "${name}" (lunghezza ${name.length}, normalizzato "${norm(name)}") ===`);
 
   // 1) What the sync does today
-  const today = searchInPeople(name);
-  Logger.log(`[1] searchInPeople (come fa la sync oggi): contatti=${today.contactsFound}, numero="${today.phoneNumber}", ` +
-    `tipo=${today.numberType}, dopo formatPhoneNumber="${today.phoneNumber ? formatPhoneNumber(today.phoneNumber) : 'n/d'}"`);
+  const today = searchInPeople_(name);
+  Logger.log(`[1] searchInPeople_ (come fa la sync oggi): contatti=${today.contactsFound}, numero="${today.phoneNumber}", ` +
+    `tipo=${today.numberType}, dopo formatPhoneNumber_="${today.phoneNumber ? formatPhoneNumber_(today.phoneNumber) : 'n/d'}"`);
 
   // 2) What the sheet currently holds for this client
   try {
-    const rows = getClientSheet(CONFIG_KEYS.ALL_CLIENTS_SHEET_NAME).getDataRange().getDisplayValues().slice(1);
+    const rows = getClientSheet_(CONFIG_KEYS.ALL_CLIENTS_SHEET_NAME).getDataRange().getDisplayValues().slice(1);
     const hit = rows.map((r, i) => ({ r, i })).filter(({ r }) => norm(r[CLIENTS_COL_NAME]) === norm(name));
     if (hit.length === 0) Logger.log('[2] Foglio Clienti: nessuna riga con questo nome.');
     hit.forEach(({ r, i }) => Logger.log(`[2] Foglio Clienti riga ${i + 2}: nome="${r[CLIENTS_COL_NAME]}", telefono="${r[CLIENTS_COL_PHONE]}"`));
@@ -53,7 +54,7 @@ function logPeopleSearch_(label, query, wantedName) {
     Logger.log(`${label} (query "${query}"): ${results.length} risultati`);
     results.forEach(({ person }, i) => {
       const display = person?.names?.[0]?.displayName;
-      const numbers = (person?.phoneNumbers || []).map((p) => `${p.type || '?'}:${p.value} -> ${formatPhoneNumber(p.value)}`);
+      const numbers = (person?.phoneNumbers || []).map((p) => `${p.type || '?'}:${p.value} -> ${formatPhoneNumber_(p.value)}`);
       Logger.log(`    #${i + 1} nome="${display}" esatto=${norm(display) === norm(wantedName)} numeri=[${numbers.join(' | ')}]`);
     });
   } catch (e) {

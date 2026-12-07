@@ -6,10 +6,11 @@
  * Run `testWahaSend` from the editor; the result is written to the log (HTTP status code only,
  * never the key or the number).
  */
-function testWahaSend() {
-  const wahaBaseUrl = getConfig(CONFIG_KEYS.WEBHOOK_URL, null);
-  const apiKey = getConfig(CONFIG_KEYS.WEBHOOK_SECRET, null);
-  const testNumber = getConfig('TEST_NUMBER', null);
+function testWahaSend(e) {
+  assertOwner_(e);
+  const wahaBaseUrl = getConfig_(CONFIG_KEYS.WEBHOOK_URL, null);
+  const apiKey = getConfig_(CONFIG_KEYS.WEBHOOK_SECRET, null);
+  const testNumber = getConfig_('TEST_NUMBER', null);
 
   const missing = [];
   if (!wahaBaseUrl) missing.push(CONFIG_KEYS.WEBHOOK_URL);
@@ -21,7 +22,7 @@ function testWahaSend() {
   }
 
   const cleanNumber = testNumber.toString().replace(/[^\d]/g, "");
-    const wahaSession = getConfig(CONFIG_KEYS.WAHA_SESSION, 'default');
+    const wahaSession = getConfig_(CONFIG_KEYS.WAHA_SESSION, 'default');
     const options = {
       "method": "post",
       "contentType": "application/json",
@@ -45,9 +46,10 @@ function testWahaSend() {
    * Interroga WAHA e stampa nel log l'elenco delle sessioni attive, i relativi nomi
    * e i numeri di telefono collegati. Utile quando si hanno più sessioni/numeri su WAHA.
    */
-  function checkWahaSessions() {
-    const wahaBaseUrl = getConfig(CONFIG_KEYS.WEBHOOK_URL, null);
-    const apiKey = getConfig(CONFIG_KEYS.WEBHOOK_SECRET, null);
+  function checkWahaSessions(e) {
+    assertOwner_(e);
+    const wahaBaseUrl = getConfig_(CONFIG_KEYS.WEBHOOK_URL, null);
+    const apiKey = getConfig_(CONFIG_KEYS.WEBHOOK_SECRET, null);
 
     if (!wahaBaseUrl) {
       Logger.log("checkWahaSessions: Proprietà WEBHOOK_URL mancante.");

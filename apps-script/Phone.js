@@ -1,19 +1,19 @@
 /**
  * Phone number normalization.
  *
- * formatPhoneNumber returns the digits of the number in international format without "+"
+ * formatPhoneNumber_ returns the digits of the number in international format without "+"
  * (e.g. country code + national number), or null when the number cannot be recognised. It never guesses:
  * an unrecognised number yields null, not a wrong number.
  */
 
-function formatPhoneNumber(number) {
+function formatPhoneNumber_(number) {
 
   if (!number)
-    return logAndReturnNull("[Formatta Numero] Nessun numero fornito.");
+    return logAndReturnNull_("[Formatta Numero] Nessun numero fornito.");
 
-  const countryCode = getConfig(CONFIG_KEYS.COUNTRY_CODE, "39");
+  const countryCode = getConfig_(CONFIG_KEYS.COUNTRY_CODE, "39");
 
-  const cleaned = sanitizePhoneNumber(number);
+  const cleaned = sanitizePhoneNumber_(number);
 
   // A leading "+" or "00" marks an international number: digits are returned as they are.
   const isInternational = /^(\+|00)/.test(cleaned);
@@ -21,7 +21,7 @@ function formatPhoneNumber(number) {
 
   if (!/^\d+$/.test(digits)) {
 
-    return logAndReturnNull(
+    return logAndReturnNull_(
       `[Formatta Numero] Numero "${number}" (pulito: "${cleaned}") non riconosciuto per il prefisso ${countryCode}.`
     );
   }
@@ -30,7 +30,7 @@ function formatPhoneNumber(number) {
 
     // For numbers of our own country keep checking the length (logs an anomaly, returns as is).
     return digits.startsWith(countryCode)
-      ? validateCountryPrefixedNumber(digits, countryCode)
+      ? validateCountryPrefixedNumber_(digits, countryCode)
       : digits;
   }
 
@@ -40,27 +40,27 @@ function formatPhoneNumber(number) {
   }
 
   // Checked before the generic prefix rule: "391 234 5678" is a mobile number starting with 39.
-  if (isItalianMobileNumber(digits, countryCode)) {
+  if (isItalianMobileNumber_(digits, countryCode)) {
 
     return countryCode + digits;
   }
 
   if (digits.startsWith(countryCode)) {
 
-    return validateCountryPrefixedNumber(digits, countryCode);
+    return validateCountryPrefixedNumber_(digits, countryCode);
   }
 
-  return logAndReturnNull(
+  return logAndReturnNull_(
     `[Formatta Numero] Numero "${number}" (pulito: "${cleaned}") non riconosciuto per il prefisso ${countryCode}.`
   );
 }
 
-function sanitizePhoneNumber(number) {
+function sanitizePhoneNumber_(number) {
 
   return String(number).replace(/[\s\-().\/]/g, "");
 }
 
-function formatPhoneForDisplay(phone) {
+function formatPhoneForDisplay_(phone) {
 
   if (!phone) return "";
 
@@ -76,7 +76,7 @@ function formatPhoneForDisplay(phone) {
   return phone;
 }
 
-function validateCountryPrefixedNumber(number, countryCode) {
+function validateCountryPrefixedNumber_(number, countryCode) {
 
   if (countryCode === "39" && number.length !== 12) {
 
@@ -89,7 +89,7 @@ function validateCountryPrefixedNumber(number, countryCode) {
   return number;
 }
 
-function isItalianMobileNumber(number, countryCode) {
+function isItalianMobileNumber_(number, countryCode) {
 
   return countryCode === "39" && number.length === 10 && number.startsWith("3");
 }

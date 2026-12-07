@@ -10,7 +10,7 @@ function logDebug_(message) {
 }
 
 function recordRun_(name, ms, ok) {
-  const todayStr = formatDate(new Date(), "yyyy-MM-dd");
+  const todayStr = formatDate_(new Date(), "yyyy-MM-dd");
   const key = `RUNSTATS_${todayStr}`;
   const props = PropertiesService.getScriptProperties();
 

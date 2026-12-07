@@ -5,7 +5,7 @@
 [![Google Contacts](https://img.shields.io/badge/Google%20Contacts-4285F4?style=flat&logo=googlecontacts&logoColor=white)](https://contacts.google.com/)
 [![Google Sheets](https://img.shields.io/badge/Google%20Sheets-34A853?style=flat&logo=googlesheets&logoColor=white)](https://workspace.google.com/products/sheets/)
 [![WAHA](https://img.shields.io/badge/WAHA-WhatsApp%20HTTP%20API-25D366?style=flat&logo=whatsapp&logoColor=white)](https://waha.devlike.pro/)
-[![Tests](https://img.shields.io/badge/tests-146%20passed-2ea44f?style=flat&logo=node.js&logoColor=white)](tests/apps-script)
+[![Tests](https://img.shields.io/badge/tests-185%20passed-2ea44f?style=flat&logo=node.js&logoColor=white)](tests/apps-script)
 [![License: MIT](https://img.shields.io/badge/license-MIT-informational?style=flat)](LICENSE)
 
 A Google Apps Script automation that connects **Google Calendar**, **Google Contacts**, and **Google Sheets** to a self-hosted [WAHA](https://waha.devlike.pro/) (WhatsApp HTTP API) instance.
@@ -45,7 +45,7 @@ Unlike tools that force you to type phone numbers into event titles (e.g. `Appoi
 2. **Contact Lookup (Google People API):**
    When new appointments are detected, phone numbers are retrieved from Google Contacts. The matching logic handles reversed names (e.g. `Rossi Mario` vs `Mario Rossi`), accent variations, and flags homonyms instead of guessing numbers.
 3. **Automated Sending (WAHA):**
-   A scheduled morning trigger (default: 09:00) queries upcoming appointments and sends WhatsApp reminders through your WAHA HTTP endpoint.
+   A daily trigger (09:00) sends a confirmation request `CONFIRMATION_DAYS_IN_ADVANCE` days before the appointment (default: 1). A separate final reminder goes out the day before, only when that number is not 1 or confirmation links are off. Events marked `[SPOSTARE]` or `[ANNULLATO]` are skipped.
 4. **1-Click Confirmation:**
    Messages can include a unique tokenized link. When opened, the client sees their appointment details with two actions:
    - **Confirm:** Event title receives an `[OK]` prefix and changes to green.
@@ -59,7 +59,7 @@ flowchart TD
     Sync -->|Changes found| Lookup["Google Contacts (People API)"]
     Lookup -->|Resolve and Normalize Phone| Sheets["Google Sheets Cache"]
     
-    Cron["Daily Sender (09:00)"] -->|Read Tomorrow| Sheets
+    Cron["Daily Sender (09:00)"] -->|Read upcoming day| Sheets
     Cron -->|HTTP POST| WAHA["WAHA Instance"]
     WAHA -->|WhatsApp| ClientPhone["Client WhatsApp"]
     
@@ -77,8 +77,8 @@ This project integrates directly with your **Google Contacts** address book via 
 
 - **Clean calendar titles:** Simply create events with the client's name (e.g. `Mario Rossi` or `Mario Rossi (colore + taglio)`). Configured service keywords are stripped automatically.
 - **Order and accent tolerance:** Matches names regardless of ordering (`Rossi Mario` matches `Mario Rossi`), case, or accent variations (`José` matches `Jose`).
-- **Anti-homonym protection:** If your contacts contain multiple people with the same name and different numbers, the system **never guesses**. It flags the appointment as ambiguous for operator review to prevent sending reminders to the wrong client.
-- **Automatic phone normalization:** Cleans formatting (spaces, dashes, brackets, leading zeros) and prepends the correct international country code (`COUNTRY_CODE`, default: `39`).
+- **Anti-homonym protection:** If your contacts contain multiple people with the same name and different numbers, the system **never guesses**. It leaves the appointment without a number, so nothing is sent to the wrong client.
+- **Automatic phone normalization:** Cleans formatting (spaces, dashes, brackets, leading zeros) and prepends the international country code (`COUNTRY_CODE`, default: `39`).
 - **Continuous background backfill:** If you create an appointment before saving the client's number, the engine flags it and retries at configured intervals (`PHONE_RETRY_MINUTES`). As soon as you add the contact on your smartphone, the next sync cycle picks up the number and updates the sheets automatically.
 
 ---
@@ -89,16 +89,16 @@ This project integrates directly with your **Google Contacts** address book via 
 - **Quota-friendly sync:** Uses in-memory state comparison before touching Google Sheets. Free Google accounts (`@gmail.com`) stay comfortably under the 90-minute daily execution limit.
 - **Interactive client confirmation:** Clients do not need to reply with text or have a Google account. Tapping the link directly updates the operator's calendar.
 - **Anti-replay locking:** Tokens are single-use. Once an appointment is confirmed or flagged, the page informs the client that changes require calling directly.
-- **Privacy & security:** The web app strictly separates client confirmation views (`?c=<token>`) from the operator dashboard. Anonymous visits to the dashboard root return an access denied page unless authenticated as the owner account or using an optional admin secret.
+- **Privacy & security:** The web app strictly separates client confirmation views (`?token=<token>`) from the operator dashboard. Anonymous visits to the dashboard root return an access denied page unless authenticated as the owner account or using the admin secret. Server functions enforce the same check.
 - **Operational alerts via Gotify:** Optional notifications for consecutive sync errors, high quota consumption (>80%), or appointments missing phone numbers.
-- **Comprehensive test suite:** 146 unit and integration tests written with Node's native test runner (`node:test`), mocking Google Apps Script services (SpreadsheetApp, CalendarApp, CacheService, PropertiesService, People API).
+- **Comprehensive test suite:** 185 unit and integration tests written with Node's native test runner (`node:test`), mocking Google Apps Script services (SpreadsheetApp, CalendarApp, CacheService, PropertiesService, People API).
 
 ---
 
 ## Requirements
 
 - A Google account (personal or Google Workspace).
-- A Google Spreadsheet with the required sheet tabs.
+- A Google Spreadsheet.
 - A running [WAHA](https://waha.devlike.pro/) instance (Docker / VPS).
 - Node.js >= 18 (for local development, running tests, or using clasp).
 - Google clasp CLI: `npm install -g @google/clasp`
@@ -109,36 +109,18 @@ This project integrates directly with your **Google Contacts** address book via 
 
 ### 1. Create the Google Spreadsheet
 
-Create a Google Spreadsheet with the following 4 tabs.
+Create an empty Google Spreadsheet and note its ID. The script creates the tabs it needs, with headers, on first use:
 
-> **Note on languages and column headers:** The script reads spreadsheet data strictly by column position (Column A, B, C...) and skips the header row. You can write your column headers in English, Italian, or any preferred language as long as the column order is preserved.
+| Tab | Content | Columns |
+| :--- | :--- | :--- |
+| `Clienti` | Clients directory | Name, Phone, Last Appointment, Total Appointments |
+| `Storico` | Appointment log | Appointment ID, Client Name, Date, Time |
+| `CachePromemoria` | Active window (today + 3 days) | Appointment ID, Client Name, Phone, Date, Time |
+| `Archivio` | Clients removed by the nightly cleanup | Name, Phone, Last Appointment, Total Appointments, Archived Date, Reason |
 
-**Tab: `Clienti`** (Clients directory)
-- Column A: `Name` / `Nome`
-- Column B: `Phone` / `Telefono`
-- Column C: `Last Appointment` / `Ultimo Appuntamento`
-- Column D: `Total Appointments` / `Appuntamenti Totali`
+The script reads columns by position, so you can translate the headers but not reorder them.
 
-**Tab: `Storico`** (Historical log)
-- Column A: `Appointment ID` / `ID Appuntamento`
-- Column B: `Client Name` / `Nome Cliente`
-- Column C: `Date` / `Data` (`yyyy-MM-dd`)
-- Column D: `Time` / `Ora` (`HH:mm`)
-
-**Tab: `CachePromemoria`** (Active reminder window)
-- Column A: `Appointment ID` / `ID Appuntamento`
-- Column B: `Client Name` / `Nome Cliente`
-- Column C: `Phone` / `Telefono`
-- Column D: `Date` / `Data` (`yyyy-MM-dd`)
-- Column E: `Time` / `Ora` (`HH:mm`)
-
-**Tab: `Archivio`** (Archive)
-- Column A: `Name` / `Nome`
-- Column B: `Phone` / `Telefono`
-- Column C: `Last Appointment` / `Ultimo Appuntamento`
-- Column D: `Total Appointments` / `Appuntamenti Totali`
-- Column E: `Archived Date` / `Data Rimozione`
-- Column F: `Reason` / `Motivo`
+> **Upgrading:** earlier versions created tabs literally named `ALL_CLIENTS_SHEET_NAME`, `ALL_APPOINTMENTS_SHEET_NAME` and `CACHED_APPOINTMENTS_SHEET_NAME`. If they exist they are still used. To switch to the short names, pause the triggers, delete any unused tab with the short name, then rename the long one.
 
 ---
 
@@ -171,26 +153,31 @@ In the Apps Script Editor, go to **Project Settings > Script Properties** (or ru
 | Key | Required | Description | Default |
 | :--- | :--- | :--- | :--- |
 | `SHEET_ID` | Yes | The ID of your Google Spreadsheet | - |
-| `WEBHOOK_URL` | Yes | WAHA sendText endpoint (`https://<domain>/api/sendText`) | - |
-| `WEBHOOK_SECRET` | Yes | WAHA API key header (`X-Api-Key`) | - |
+| `WEBHOOK_URL` | Yes | WAHA base URL (`https://<domain>`, without `/api/sendText`) | - |
+| `WEBHOOK_SECRET` | Yes | WAHA API key (`X-Api-Key`) | - |
 | `WAHA_SESSION` | No | WAHA session name | `default` |
-| `TEMPLATE_MESSAGE` | No | Message template. Supports `%NOME%`, `%DATA%`, `%ORE%` | Default Italian template |
+| `CALENDAR_ID` | No | Calendar to read | `default` |
+| `MESSAGE_TEMPLATE` | No | Confirmation request. Supports `%NOME%`, `%DATA%`, `%ORE%`, `%LINK%` | Italian text |
+| `MESSAGE_TEMPLATE_FINAL` | No | Final reminder. Same placeholders, no link | Italian text |
+| `CONFIRMATION_DAYS_IN_ADVANCE` | No | Days before the appointment for the confirmation request | `1` |
+| `ENABLE_CONFIRMATION_LINKS` | No | Include the 1-click confirmation link | `true` |
+| `SHORTEN_CONFIRMATION_URLS` | No | Shorten links through TinyURL (the link, with its token, is sent to that service) | `true` |
+| `FINAL_REMINDER_ENABLED` | No | Send the final reminder | `true` |
+| `FINAL_REMINDER_ONLY_CONFIRMED` | No | Final reminder only to events marked `[OK]` | `false` |
 | `COUNTRY_CODE` | No | International dial code for phone normalization | `39` |
-| `PHONE_RETRY_MINUTES` | No | Minutes between People API retry lookups for missing numbers | `10` |
-| `ENABLE_CONFIRMATION_LINKS` | No | Include 1-click confirmation link in messages | `'true'` |
-| `ENABLE_FINAL_REMINDER` | No | Send same-day morning reminder | `'true'` |
-| `ADMIN_SECRET` | No | Query param key (`?admin=<SECRET>`) for dashboard access | - |
-| `GOTIFY_URL` | No | Gotify server URL for push alerts | - |
-| `GOTIFY_TOKEN` | No | Gotify application token | - |
-| `WORDS_TO_REMOVE` | No | JSON array of substrings to remove from calendar titles | `[]` |
+| `PHONE_RETRY_MINUTES` | No | Minutes between lookups for missing numbers (paused 22:00-07:00) | `10` |
+| `WORDS_TO_REMOVE` | No | JSON array of words to remove from calendar titles | `[]` |
+| `ADMIN_SECRET` | No | Dashboard access via `?admin=<SECRET>` | generated by `setup()` |
+| `WEBAPP_URL` | No | Web app URL used in confirmation links | detected |
+| `GOTIFY_URL`, `GOTIFY_TOKEN` | No | Gotify server and application token for alerts | - |
 
 ---
 
 ### 4. Initialize Triggers
 
 From the Apps Script code editor:
-1. Select the `setup` function and click **Run**. This populates missing properties and creates the 1-minute calendar synchronization trigger.
-2. Select the `setupAlertTriggers` function and click **Run**. This schedules the daily cleanup, monitoring, and morning reminder triggers.
+1. Select `setup` and click **Run**. It fills in missing properties and creates the triggers for calendar sync (every minute), reminders (09:00) and the two nightly cleanups (03:00 and 03:30).
+2. Select `setupAlertTriggers` and click **Run**. It adds the 08:30 check for tomorrow's missing phone numbers.
 3. Review and grant the requested OAuth permissions when prompted.
 
 ---

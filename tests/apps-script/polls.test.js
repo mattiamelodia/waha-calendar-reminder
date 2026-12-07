@@ -26,31 +26,31 @@ test('stripStatusPrefixes_: strips [OK], [SPOSTARE], [CONFERMATO], [ANNULLATO]',
   assert.equal(ctx.stripStatusPrefixes_(null), '');
 });
 
-test('formatContactName cleans prefixes and trailing words cleanly', () => {
+test('formatContactName_ cleans prefixes and trailing words cleanly', () => {
   const { ctx } = loadGas({
     props: { WORDS_TO_REMOVE: JSON.stringify(['refill', 'gel']) },
   });
-  assert.equal(ctx.formatContactName('[OK] Maria Rossi'), 'Maria Rossi');
-  assert.equal(ctx.formatContactName('[SPOSTARE] Maria Rossi refill'), 'Maria Rossi');
-  assert.equal(ctx.formatContactName('[ok]   Chiara Verdi gel  '), 'Chiara Verdi');
+  assert.equal(ctx.formatContactName_('[OK] Maria Rossi'), 'Maria Rossi');
+  assert.equal(ctx.formatContactName_('[SPOSTARE] Maria Rossi refill'), 'Maria Rossi');
+  assert.equal(ctx.formatContactName_('[ok]   Chiara Verdi gel  '), 'Chiara Verdi');
 });
 
-test('confirmation link toggle: getConfirmationLinksEnabled / setConfirmationLinksEnabled', () => {
+test('confirmation link toggle: getConfirmationLinksEnabled_ / setConfirmationLinksEnabled_', () => {
   const { ctx, state } = loadGas();
   // Default is true
-  assert.equal(ctx.getConfirmationLinksEnabled(), true);
-  assert.equal(ctx.getPollRemindersEnabled(), true);
+  assert.equal(ctx.getConfirmationLinksEnabled_(), true);
+  assert.equal(ctx.getPollRemindersEnabled_(), true);
 
   // Turn off
-  assert.equal(ctx.setConfirmationLinksEnabled(false), false);
+  assert.equal(ctx.setConfirmationLinksEnabled_(false), false);
   assert.equal(state.props.ENABLE_CONFIRMATION_LINKS, 'false');
-  assert.equal(ctx.getConfirmationLinksEnabled(), false);
-  assert.equal(ctx.getPollRemindersEnabled(), false);
+  assert.equal(ctx.getConfirmationLinksEnabled_(), false);
+  assert.equal(ctx.getPollRemindersEnabled_(), false);
 
   // Turn on
-  assert.equal(ctx.setConfirmationLinksEnabled(true), true);
+  assert.equal(ctx.setConfirmationLinksEnabled_(true), true);
   assert.equal(state.props.ENABLE_CONFIRMATION_LINKS, 'true');
-  assert.equal(ctx.getConfirmationLinksEnabled(), true);
+  assert.equal(ctx.getConfirmationLinksEnabled_(), true);
 });
 
 test('doPost: gracefully processes webhook events and returns JSON', () => {
@@ -135,7 +135,7 @@ test('AutomaticSender: includes confirmation link when ENABLE_CONFIRMATION_LINKS
   assert.equal(payloadOff.text.includes('?token='), false, 'expected no confirmation link when disabled');
 });
 
-test('sendSingleReminderViaWaha: manually sends text reminder without poll', () => {
+test('sendSingleReminderViaWaha_: manually sends text reminder without poll', () => {
   const now = new Date(2026, 9, 4, 9, 0, 0);
   const tomorrowEvent = seedCalendarEvent({
     id: 'evt-single-1',
@@ -160,7 +160,7 @@ test('sendSingleReminderViaWaha: manually sends text reminder without poll', () 
     fetchResponse: () => ({ getResponseCode: () => 200, getContentText: () => '{}' }),
   });
 
-  const res = ctx.sendSingleReminderViaWaha('evt-single-1');
+  const res = ctx.sendSingleReminderViaWaha_('evt-single-1');
   assert.equal(res.success, true);
   assert.equal(res.clientName, 'Silvia Marrone');
   assert.equal(res.number, '393479998877');

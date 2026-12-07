@@ -1,4 +1,4 @@
-function notifyGotify(title, message, priority) {
+function notifyGotify_(title, message, priority) {
   try {
     const props = PropertiesService.getScriptProperties();
     const url = props.getProperty('GOTIFY_URL');
@@ -16,8 +16,9 @@ function notifyGotify(title, message, priority) {
   }
 }
 
-function testGotify() {
-  notifyGotify("Test da Apps Script", "Se leggi questo, Google raggiunge Gotify.", 3);
+function testGotify(e) {
+  assertOwner_(e);
+  notifyGotify_("Test da Apps Script", "Se leggi questo, Google raggiunge Gotify.", 3);
 }
 
 
@@ -36,31 +37,30 @@ function testGotify() {
  * Invia i promemoria automatici parlando direttamente con l'API di WAHA sul tuo VPS.
  * Viene eseguita da un trigger giornaliero.
  */
-function sendAutomaticReminders() {
+function sendAutomaticReminders(e) {
+  assertOwner_(e);
   Logger.log("--- [WAHA] Avvio processo di invio promemoria automatici ---");
 
-  const wahaBaseUrl = getConfig(CONFIG_KEYS.WEBHOOK_URL, null);
-  const apiKey = getConfig(CONFIG_KEYS.WEBHOOK_SECRET, null);
+  const wahaBaseUrl = getConfig_(CONFIG_KEYS.WEBHOOK_URL, null);
+  const apiKey = getConfig_(CONFIG_KEYS.WEBHOOK_SECRET, null);
 
   if (!wahaBaseUrl || !apiKey || !wahaBaseUrl.startsWith('http')) {
     Logger.log("ERRORE: URL di WAHA o API Key non configurati correttamente nelle Proprietà dello Script.");
     return;
   }
 
-  const confirmationDays = parseInt(getConfig(CONFIG_KEYS.CONFIRMATION_DAYS_IN_ADVANCE, '1'), 10);
-  const confirmationLinksEnabled = getConfirmationLinksEnabled();
-  const defaultConfirmationTemplate = "Ciao %NOME%, ti chiediamo gentilmente di confermare il tuo appuntamento per %DATA% alle ore %ORE%.\n\nPuoi confermare la tua presenza (o comunicarci una modifica con 1 clic) tramite questo link:\n%LINK%\n\nGrazie per la collaborazione!";
-  const templateConfirmation = getConfig(CONFIG_KEYS.MESSAGE_TEMPLATE, defaultConfirmationTemplate) || defaultConfirmationTemplate;
-  const finalReminderEnabled = getConfig(CONFIG_KEYS.FINAL_REMINDER_ENABLED, 'true') === 'true';
-  const finalOnlyConfirmed = getConfig(CONFIG_KEYS.FINAL_REMINDER_ONLY_CONFIRMED, 'false') === 'true';
-  const defaultFinalTemplate = "Ciao %NOME%, ti ricordiamo il tuo appuntamento fissato per domani alle ore %ORE%. Ti aspettiamo!";
-  const templateFinal = getConfig(CONFIG_KEYS.MESSAGE_TEMPLATE_FINAL, defaultFinalTemplate) || defaultFinalTemplate;
+  const confirmationDays = parseInt(getConfig_(CONFIG_KEYS.CONFIRMATION_DAYS_IN_ADVANCE, '1'), 10);
+  const confirmationLinksEnabled = getConfirmationLinksEnabled_();
+  const templateConfirmation = getConfig_(CONFIG_KEYS.MESSAGE_TEMPLATE, DEFAULT_CONFIRMATION_TEMPLATE) || DEFAULT_CONFIRMATION_TEMPLATE;
+  const finalReminderEnabled = getConfig_(CONFIG_KEYS.FINAL_REMINDER_ENABLED, 'true') === 'true';
+  const finalOnlyConfirmed = getConfig_(CONFIG_KEYS.FINAL_REMINDER_ONLY_CONFIRMED, 'false') === 'true';
+  const templateFinal = getConfig_(CONFIG_KEYS.MESSAGE_TEMPLATE_FINAL, DEFAULT_FINAL_TEMPLATE) || DEFAULT_FINAL_TEMPLATE;
 
   let totalSent = 0;
   let totalAttempted = 0;
   const errors = [];
 
-  const wahaSession = getConfig(CONFIG_KEYS.WAHA_SESSION, "default");
+  const wahaSession = getConfig_(CONFIG_KEYS.WAHA_SESSION, "default");
 
   function sendWahaMsg(chatId, text) {
     const payload = {
@@ -81,16 +81,26 @@ function sendAutomaticReminders() {
     return UrlFetchApp.fetch(apiUrl, options);
   }
 
+  // Lo stato ([OK], [SPOSTARE]...) sta nel titolo dell'evento: il nome nella cache ne è privo.
+  // Si leggono gli eventi del giorno, così vale il titolo della singola ricorrenza.
+  function titlesByEventId(dayKey) {
+    const { startDate, endDate } = calculateDateRange_(dayKey);
+    return new Map(getCalendar_().getEvents(startDate, endDate).map(ev => [ev.getId(), ev.getTitle()]));
+  }
+  const isCancelledTitle = title => /^\s*\[(?:SPOSTARE|ANNULLATO)\]/i.test(title || '');
+  const isConfirmedTitle = title => /^\s*\[(?:OK|CONFERMATO)\]/i.test(title || '');
+
   // ---- FASE 1: Richiesta di conferma N giorni prima ----
   if (confirmationDays > 0 && confirmationLinksEnabled) {
     const dayKey = confirmationDays === 1 ? 'tomorrow' : (confirmationDays === 2 ? 'dayAfterTomorrow' : (confirmationDays === 3 ? 'in3days' : confirmationDays));
-    const confirmAppointments = getReminderDataForDay(dayKey) || [];
+    const confirmAppointments = getReminderDataForDay_(dayKey) || [];
     Logger.log(`[Fase 1 - Conferma ${confirmationDays}gg prima] Trovati ${confirmAppointments.length} appuntamenti.`);
 
+    const titles = titlesByEventId(dayKey);
     const toSendConfirm = confirmAppointments.filter(app => {
       const hasValidNumber = app.number && app.number !== "N/A";
-      const isAlreadySent = getSentStatus(app.id, 'confirm') || getSentStatus(app.id);
-      const isCancelled = app.name && (app.name.includes('[SPOSTARE]') || app.name.includes('[ANNULLATO]'));
+      const isAlreadySent = getSentStatus_(app.id, 'confirm') || getSentStatus_(app.id);
+      const isCancelled = isCancelledTitle(titles.get(app.id));
       return hasValidNumber && !isAlreadySent && !isCancelled;
     });
 
@@ -98,15 +108,15 @@ function sendAutomaticReminders() {
       totalAttempted++;
       try {
         const confirmUrl = confirmationLinksEnabled ? getConfirmationUrl_(app) : '';
-        const personalMessage = personalizeMessage(templateConfirmation, app.firstName, app.date, app.time, confirmUrl);
+        const personalMessage = personalizeMessage_(templateConfirmation, app.firstName, app.date, app.time, confirmUrl);
         const cleanNumber = app.number.toString().replace(/[^\d]/g, "");
         const chatId = cleanNumber + "@c.us";
 
         const response = sendWahaMsg(chatId, personalMessage);
         const code = response.getResponseCode();
         if (code === 200 || code === 201) {
-          updateSentStatus(app.id, true, 'confirm');
-          updateSentStatus(app.id, true);
+          updateSentStatus_(app.id, true, 'confirm');
+          updateSentStatus_(app.id, true);
           totalSent++;
           Logger.log(`✅ [Conferma] Inviato a ${app.name} (${cleanNumber})`);
         } else {
@@ -125,14 +135,15 @@ function sendAutomaticReminders() {
 
   // ---- FASE 2: Promemoria finale il giorno prima (se confirmationDays != 1 o conferma disattivata, e finalReminderEnabled) ----
   if ((confirmationDays !== 1 || !confirmationLinksEnabled) && finalReminderEnabled) {
-    const tomorrowAppointments = getReminderDataForDay("tomorrow") || [];
+    const tomorrowAppointments = getReminderDataForDay_("tomorrow") || [];
     Logger.log(`[Fase 2 - Promemoria Finale 24h] Trovati ${tomorrowAppointments.length} appuntamenti per domani.`);
 
+    const titles = titlesByEventId("tomorrow");
     const toSendFinal = tomorrowAppointments.filter(app => {
       const hasValidNumber = app.number && app.number !== "N/A";
-      const isAlreadySentFinal = getSentStatus(app.id, 'final');
-      const isCancelled = app.name && (app.name.includes('[SPOSTARE]') || app.name.includes('[ANNULLATO]'));
-      const isConfirmed = app.name && (app.name.includes('[OK]') || app.name.includes('[CONFERMATO]'));
+      const isAlreadySentFinal = getSentStatus_(app.id, 'final');
+      const isCancelled = isCancelledTitle(titles.get(app.id));
+      const isConfirmed = isConfirmedTitle(titles.get(app.id));
 
       if (finalOnlyConfirmed && !isConfirmed) {
         return false;
@@ -143,14 +154,14 @@ function sendAutomaticReminders() {
     for (const app of toSendFinal) {
       totalAttempted++;
       try {
-        const personalMessage = personalizeMessage(templateFinal, app.firstName, app.date, app.time, null);
+        const personalMessage = personalizeMessage_(templateFinal, app.firstName, app.date, app.time, null);
         const cleanNumber = app.number.toString().replace(/[^\d]/g, "");
         const chatId = cleanNumber + "@c.us";
 
         const response = sendWahaMsg(chatId, personalMessage);
         const code = response.getResponseCode();
         if (code === 200 || code === 201) {
-          updateSentStatus(app.id, true, 'final');
+          updateSentStatus_(app.id, true, 'final');
           totalSent++;
           Logger.log(`✅ [Promemoria Finale] Inviato a ${app.name} (${cleanNumber})`);
         } else {
@@ -171,9 +182,9 @@ function sendAutomaticReminders() {
 
   if (totalAttempted > 0) {
     if (errors.length === 0) {
-      notifyGotify("✅ Promemoria WhatsApp", `${totalSent} promemoria inviati con successo.`, 3);
+      notifyGotify_("✅ Promemoria WhatsApp", `${totalSent} promemoria inviati con successo.`, 3);
     } else {
-      notifyGotify("❌ Promemoria WhatsApp", `${totalSent} inviati su ${totalAttempted}, ${errors.length} errori (${errors[0]}).`, 8);
+      notifyGotify_("❌ Promemoria WhatsApp", `${totalSent} inviati su ${totalAttempted}, ${errors.length} errori (${errors[0]}).`, 8);
     }
   }
 }
@@ -181,7 +192,7 @@ function sendAutomaticReminders() {
 /**
  * Crea o aggiorna il trigger giornaliero per l'invio automatico dei promemoria.
  */
-function setupDailyReminderTrigger() {
+function setupDailyReminderTrigger_() {
   const functionName = "sendAutomaticReminders";
   const triggers = ScriptApp.getProjectTriggers();
   for (const trigger of triggers) {
@@ -195,116 +206,4 @@ function setupDailyReminderTrigger() {
     .everyDays(1)
     .create();
   Logger.log(`Trigger giornaliero configurato per le 9:00 AM.`);
-}
-
-/**
- * Invia manualmente un singolo promemoria tramite WAHA per un determinato appuntamento dalla dashboard.
- */
-/**
- * Invia manualmente un singolo promemoria tramite WAHA per un determinato appuntamento dalla dashboard.
- * @param {string} eventId - ID dell'evento
- * @param {string} [type='confirm'] - 'confirm' per richiesta di conferma 1-click, 'reminder' per promemoria di cortesia
- */
-function sendSingleReminderViaWaha(eventId, type) {
-  if (!eventId) {
-    throw new Error("ID appuntamento mancante.");
-  }
-
-  const sendType = (type === 'reminder' || type === 'final') ? 'reminder' : 'confirm';
-
-  const wahaBaseUrl = getConfig(CONFIG_KEYS.WEBHOOK_URL, null);
-  const apiKey = getConfig(CONFIG_KEYS.WEBHOOK_SECRET, null);
-  if (!wahaBaseUrl || !apiKey || !wahaBaseUrl.startsWith('http')) {
-    throw new Error("URL di WAHA o API Key non configurati nelle Proprietà dello Script.");
-  }
-
-  let targetApp = null;
-  const days = ["tomorrow", "today", "dayAfterTomorrow"];
-  for (const d of days) {
-    const list = getReminderDataForDay(d);
-    if (list && list.length > 0) {
-      targetApp = list.find(a => a.id === eventId);
-      if (targetApp) break;
-    }
-  }
-
-  if (!targetApp) {
-    throw new Error("Appuntamento non trovato nei dati dei promemoria.");
-  }
-
-  if (!targetApp.number || targetApp.number === "N/A") {
-    throw new Error(`Nessun numero di telefono valido per ${targetApp.name}.`);
-  }
-
-  const cleanNumber = targetApp.number.toString().replace(/[^\d]/g, "");
-  const chatId = cleanNumber + "@c.us";
-
-  let personalMessage = "";
-  let confirmUrl = "";
-
-  if (sendType === 'confirm') {
-    const defaultConfirmationTemplate = "Ciao %NOME%, ti chiediamo gentilmente di confermare il tuo appuntamento per %DATA% alle ore %ORE%.\n\nPuoi confermare la tua presenza (o comunicarci una modifica con 1 clic) tramite questo link:\n%LINK%\n\nGrazie per la collaborazione!";
-    const messageTemplate = getConfig(CONFIG_KEYS.MESSAGE_TEMPLATE, defaultConfirmationTemplate) || defaultConfirmationTemplate;
-    confirmUrl = getConfirmationUrl_(targetApp, true);
-    personalMessage = personalizeMessage(
-      messageTemplate,
-      targetApp.firstName,
-      targetApp.date,
-      targetApp.time,
-      confirmUrl
-    );
-  } else {
-    const defaultFinalTemplate = "Ciao %NOME%, ti ricordiamo il tuo appuntamento fissato per domani alle ore %ORE%. Ti aspettiamo!";
-    const messageTemplate = getConfig(CONFIG_KEYS.MESSAGE_TEMPLATE_FINAL, defaultFinalTemplate) || defaultFinalTemplate;
-    personalMessage = personalizeMessage(
-      messageTemplate,
-      targetApp.firstName,
-      targetApp.date,
-      targetApp.time,
-      null
-    );
-  }
-
-  const wahaSession = getConfig(CONFIG_KEYS.WAHA_SESSION, "default");
-
-  const payload = {
-    chatId: chatId,
-    text: personalMessage,
-    session: wahaSession,
-    linkPreview: false
-  };
-
-  const options = {
-    method: "post",
-    contentType: "application/json",
-    headers: {
-      "X-Api-Key": apiKey
-    },
-    payload: JSON.stringify(payload),
-    muteHttpExceptions: true
-  };
-
-  const apiUrl = `${wahaBaseUrl.replace(/\/$/, "")}/api/sendText`;
-  const response = UrlFetchApp.fetch(apiUrl, options);
-  const responseCode = response.getResponseCode();
-
-  if (responseCode !== 200 && responseCode !== 201) {
-    throw new Error(`Errore invio messaggio a ${targetApp.name}: HTTP ${responseCode}`);
-  }
-
-  if (sendType === 'confirm') {
-    updateSentStatus(targetApp.id, true, 'confirm');
-  } else {
-    updateSentStatus(targetApp.id, true, 'final');
-  }
-  updateSentStatus(targetApp.id, true);
-
-  Logger.log(`✅ [Manuale - ${sendType}] Messaggio inviato a ${targetApp.name} (${cleanNumber})`);
-
-  return {
-    success: true,
-    clientName: targetApp.name,
-    number: cleanNumber,
-    type: sendType
-  };
 }
