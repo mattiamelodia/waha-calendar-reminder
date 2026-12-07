@@ -57,6 +57,7 @@
   }
 
   function togglePollReminders() {
+    clearSavedDays();
     const btn = document.getElementById("poll-toggle-btn");
     const statusText = document.getElementById("poll-toggle-status");
     if (!btn) return;
@@ -171,36 +172,100 @@
     console.error("Errore:", error);
   }
 
+  // Ultimo elenco visto, per mostrare subito qualcosa. Serve solo a leggere: finché non arrivano i dati
+  // freschi i comandi restano disattivati. Numeri e link non vengono salvati.
+  const CACHE_KEY = "appuntamenti-cache-v1";
+  let latestRequest = 0;
+
+  // Vale solo il salvataggio di oggi: il "domani" di ieri è oggi.
+  function readSavedDays() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(CACHE_KEY));
+      return saved && saved.date === new Date().toDateString() ? saved.days : {};
+    } catch (e) {
+      return {};
+    }
+  }
+
+  function saveDay(day, data) {
+    if (!Array.isArray(data)) return;
+    try {
+      const days = readSavedDays();
+      days[day] = data.map((app) => ({
+        id: app.id,
+        name: app.name,
+        date: app.date,
+        time: app.time,
+        sent: app.sent,
+        link: app.link ? "#" : "",
+        confirmationLinksEnabled: app.confirmationLinksEnabled,
+        finalReminderEnabled: app.finalReminderEnabled
+      }));
+      localStorage.setItem(CACHE_KEY, JSON.stringify({ date: new Date().toDateString(), days: days }));
+    } catch (e) {
+      // Memoria non disponibile: si lavora solo online.
+    }
+  }
+
+  function clearSavedDays() {
+    try {
+      localStorage.removeItem(CACHE_KEY);
+    } catch (e) {}
+  }
+
   function loadAppointments(day) {
-    showLoading(
-      "reminders-content",
-      `Caricamento appuntamenti per ${
-        day === "today" ? "oggi" : day === "tomorrow" ? "domani" : "dopodomani"
-      }...`
-    );
+    const request = ++latestRequest;
+    const saved = readSavedDays()[day];
+    if (saved) {
+      updateRemindersContent(saved, "Aggiorno l'elenco...");
+    } else {
+      showLoading(
+        "reminders-content",
+        `Caricamento appuntamenti per ${
+          day === "today" ? "oggi" : day === "tomorrow" ? "domani" : "dopodomani"
+        }...`
+      );
+    }
     google.script.run
-      .withSuccessHandler(updateRemindersContent)
-      .withFailureHandler((error) => showError("reminders-content", error))
+      .withSuccessHandler((data) => {
+        if (request !== latestRequest) return;
+        saveDay(day, data);
+        updateRemindersContent(data);
+      })
+      .withFailureHandler((error) => {
+        if (request !== latestRequest) return;
+        if (saved) {
+          updateRemindersContent(saved, "Impossibile aggiornare: questo è l'ultimo elenco salvato.");
+        } else {
+          showError("reminders-content", error);
+        }
+      })
       .adminCall(adminKey(), "getReminderDataForDay", [day]);
   }
 
-  function updateRemindersContent(data) {
+  // staleNotice: presente quando l'elenco viene dalla memoria del telefono.
+  function updateRemindersContent(data, staleNotice) {
     const contentDiv = document.getElementById("reminders-content");
-    document.getElementById("update-time").textContent =
-      new Date().toLocaleString();
+    const off = staleNotice ? "disabled" : "";
+    if (!staleNotice) {
+      document.getElementById("update-time").textContent =
+        new Date().toLocaleString();
+    }
 
     if (data && data.error) {
       showError("reminders-content", data.error);
       return;
     }
 
+    const notice = staleNotice ? `<div class="loading">${staleNotice}</div>` : "";
+
     if (!data || data.length === 0) {
-      contentDiv.innerHTML =
+      contentDiv.innerHTML = notice +
         '<p class="empty-state">Nessun appuntamento trovato per questo giorno.</p>';
       return;
     }
 
-    let html = "<ul>";
+    let html = notice + "<ul>";
     data.forEach((app) => {
       const isSent = app.sent;
       const safeId = escapeHtml(app.id);
@@ -224,12 +289,12 @@
           ? (hasAnyButton
               ? `<div class="btn-actions-group">
                    ${showConfirmBtn ? `
-                     <button type="button" class="btn-action-confirm" id="btn-confirm-${safeId}" onclick="handleWahaDirectSend(event, '${safeId}', 'confirm')" title="Invia richiesta di conferma 1-click">
+                     <button type="button" class="btn-action-confirm" ${off} id="btn-confirm-${safeId}" onclick="handleWahaDirectSend(event, '${safeId}', 'confirm')" title="Invia richiesta di conferma 1-click">
                        <span class="material-symbols-outlined action-btn-icon">touch_app</span>
                        <span>1-Click Confirm</span>
                      </button>` : ''}
                    ${showReminderBtn ? `
-                     <button type="button" class="btn-action-reminder" id="btn-reminder-${safeId}" onclick="handleWahaDirectSend(event, '${safeId}', 'reminder')" title="Invia promemoria di ricordo (senza link)">
+                     <button type="button" class="btn-action-reminder" ${off} id="btn-reminder-${safeId}" onclick="handleWahaDirectSend(event, '${safeId}', 'reminder')" title="Invia promemoria di ricordo (senza link)">
                        <span class="material-symbols-outlined action-btn-icon">notifications</span>
                        <span>Ricordo</span>
                      </button>` : ''}
@@ -243,7 +308,7 @@
                       <input type="checkbox" id="checkbox-${
                         safeId
                       }" class="done-checkbox"
-                             data-id="${safeId}"
+                             data-id="${safeId}" ${off}
                              ${isSent ? "checked" : ""}
                              onchange="updateSentStatus('${
                                safeId
@@ -289,6 +354,7 @@
     event.preventDefault();
     event.stopPropagation();
 
+    clearSavedDays();
     const isConfirm = type !== 'reminder';
     const activeBtn = document.getElementById(isConfirm ? `btn-confirm-${eventId}` : `btn-reminder-${eventId}`);
     const otherBtn = document.getElementById(isConfirm ? `btn-reminder-${eventId}` : `btn-confirm-${eventId}`);
@@ -357,6 +423,7 @@
   }
 
   function updateSentStatus(eventId, isChecked) {
+    clearSavedDays();
     console.log(`Aggiornamento stato per ${eventId}: ${isChecked}`);
     const listItem = document.getElementById(`event-${eventId}`);
     if (listItem) listItem.style.opacity = "0.6";
@@ -676,6 +743,7 @@
   }
 
   function triggerSync() {
+    clearSavedDays();
     const button = document.getElementById("sync-button");
     const statusContainer = document.getElementById("status-message");
 
@@ -829,6 +897,7 @@
   }
 
   function saveSettingsFromModal() {
+    clearSavedDays();
     const btn = document.getElementById("btn-save-settings");
     const txt = document.getElementById("txt-save-settings");
     const statusMsg = document.getElementById("settings-status-msg");

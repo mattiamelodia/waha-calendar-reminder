@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <!-- Pagina installabile (PWA) per la dashboard, da pubblicare in HTTPS fuori da Apps Script.
+       Dal browser propone l'installazione; dall'icona installata va subito alla dashboard.
+       Niente iframe: Google rifiuta l'accesso dentro un riquadro di un altro sito. -->
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Appuntamenti</title>
+  <meta name="theme-color" content="#0f6e68">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Appuntamenti">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/png" href="icona-192.png">
+  <link rel="apple-touch-icon" href="icona-192.png">
+  <style>
+    html, body { margin: 0; min-height: 100%; }
+    body {
+      min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      font-family: -apple-system, BlinkMacSystemFont, Roboto, Helvetica, Arial, sans-serif; color: #f3fff9; text-align: center;
+      background: linear-gradient(160deg, #12807a 0%, #0f6e68 40%, #08403d 100%) fixed #0b4f4b;
+      padding: 24px; box-sizing: border-box;
+    }
+    img { width: 112px; height: 112px; border-radius: 26px; box-shadow: 0 12px 34px rgba(0, 0, 0, 0.3); }
+    h1 { font-size: 24px; margin: 22px 0 6px; }
+    p { margin: 0 0 26px; font-size: 15px; line-height: 1.45; color: rgba(243, 255, 249, 0.8); max-width: 320px; }
+    .bottone {
+      display: block; width: 100%; max-width: 300px; box-sizing: border-box; padding: 15px; border-radius: 14px; border: none;
+      font: inherit; font-size: 16px; font-weight: 700; cursor: pointer; text-decoration: none;
+    }
+    #installa { background: #ff8a65; color: #3b1408; margin-bottom: 12px; }
+    #apri { background: rgba(243, 255, 249, 0.12); color: #f3fff9; border: 1px solid rgba(243, 255, 249, 0.35); }
+    .nota { font-size: 13px; margin-top: 18px; color: rgba(243, 255, 249, 0.7); max-width: 300px; line-height: 1.45; }
+    .nascosto { display: none !important; }
+    body.avvio > :not(.carica) { display: none; }
+    .carica { display: none; }
+    body.avvio .carica { display: block; }
+  </style>
+</head>
+<body>
+  <div class="carica"><img src="icona-192.png" alt=""><p style="margin-top:22px">Apro l'agenda…</p></div>
+
+  <img src="icona-192.png" alt="">
+  <h1>Appuntamenti</h1>
+  <p>Agenda e promemoria WhatsApp.</p>
+  <button id="installa" class="bottone nascosto">Installa l'app</button>
+  <a id="apri" class="bottone">Apri senza installare</a>
+  <div id="nota-ios" class="nota nascosto">Su iPhone: tocca <b>Condividi</b> e poi <b>Aggiungi alla schermata Home</b>.</div>
+
+  <script>
+    // Alla pubblicazione sostituire il segnaposto con l'indirizzo /exec della web app (vedi README).
+    const APP = '__URL_EXEC__';
+    document.getElementById('apri').href = APP;
+
+    const installata = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+    const registrazione = 'serviceWorker' in navigator ? navigator.serviceWorker.register('sw.js').catch(() => {}) : Promise.resolve();
+
+    if (installata) {
+      document.body.classList.add('avvio');
+      registrazione.finally(() => location.replace(APP));
+    } else {
+      // Chrome/Android offre l'installazione con un tocco; su iPhone si fa dal menu Condividi.
+      let richiesta = null;
+      addEventListener('beforeinstallprompt', e => {
+        e.preventDefault();
+        richiesta = e;
+        document.getElementById('installa').classList.remove('nascosto');
+      });
+      document.getElementById('installa').addEventListener('click', async () => {
+        if (!richiesta) return;
+        richiesta.prompt();
+        await richiesta.userChoice;
+        richiesta = null;
+        document.getElementById('installa').classList.add('nascosto');
+      });
+      addEventListener('appinstalled', () => document.getElementById('installa').classList.add('nascosto'));
+      if (/iPhone|iPad|iPod/.test(navigator.userAgent)) document.getElementById('nota-ios').classList.remove('nascosto');
+    }
+  </script>
+</body>
+</html>

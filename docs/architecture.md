@@ -116,6 +116,7 @@ Tutte le impostazioni sono conservate nelle Script Properties del progetto Googl
 | `CALENDAR_ID` | Calendario da leggere | Default `default` |
 | `SALON_NAME`, `SALON_LOGO_URL` | Nome e logo del salone (impostazioni della dashboard) | Default `Appuntamenti`, vuoto |
 | `WEBAPP_URL` | URL della web app usato nei link | Rilevato in automatico |
+| `ICON_URL` | URL HTTPS del PNG usato come icona della dashboard | Vuoto |
 | `ADMIN_SECRET` | Accesso alla dashboard con `?admin=` | Generato da `setup()` |
 | `TEST_NUMBER` | Numero di test per `sendTestMessage` | Es. `393471234567` |
 | `PHONE_RETRY_MINUTES` | Intervallo minimo (in minuti) tra retry di ricerca numeri vuoti | Default `10` |

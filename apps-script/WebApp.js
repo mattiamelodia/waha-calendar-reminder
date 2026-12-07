@@ -27,10 +27,21 @@ function doGet(e) {
     template.lastUpdated = new Date().toLocaleString();
     template.data = getReminderDataForDay_("tomorrow");
 
-    return template
+    const page = template
       .evaluate()
-      .setTitle("WhatsApp Reminder Dashboard")
+      .setTitle("Appuntamenti")
       .addMetaTag("viewport", "width=device-width, initial-scale=1");
+
+    // Indirizzo HTTPS pubblico di un PNG (es. quello della cartella pwa/ pubblicata).
+    const iconUrl = getConfig_('ICON_URL', '');
+    if (iconUrl) {
+      try {
+        page.setFaviconUrl(iconUrl);
+      } catch (iconErr) {
+        Logger.log('Icona non impostata: ' + iconErr);
+      }
+    }
+    return page;
   } catch (err) {
     Logger.log("❌ Errore in doGet: " + err + (err.stack ? "\n" + err.stack : ""));
     return HtmlService.createHtmlOutput(
