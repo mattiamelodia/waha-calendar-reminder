@@ -333,9 +333,10 @@
     <li class="${hasPhone ? "" : "no-link"} ${
         isSent ? "sent-item" : ""
       }" id="event-${safeId}">
+    <div class="ora">${escapeHtml(app.time)}</div>
     <div class="appointment-info">
       <strong>${escapeHtml(app.name)}</strong>
-      <div>${escapeHtml(app.date)} alle ${escapeHtml(app.time)}</div>
+      <div>${escapeHtml(app.date)}</div>
     </div>
     <div class="action-area">
       ${
@@ -345,12 +346,12 @@
                    ${showConfirmBtn ? `
                      <button type="button" class="btn-action-confirm" ${off} id="btn-confirm-${safeId}" onclick="handleWahaDirectSend(event, '${safeId}', 'confirm')" title="Invia richiesta di conferma 1-click">
                        <span class="material-symbols-outlined action-btn-icon">touch_app</span>
-                       <span>1-Click Confirm</span>
+                       <span>Chiedi conferma</span>
                      </button>` : ''}
                    ${showReminderBtn ? `
                      <button type="button" class="btn-action-reminder" ${off} id="btn-reminder-${safeId}" onclick="handleWahaDirectSend(event, '${safeId}', 'reminder')" title="Invia promemoria di ricordo (senza link)">
                        <span class="material-symbols-outlined action-btn-icon">notifications</span>
-                       <span>Ricordo</span>
+                       <span>Ricorda</span>
                      </button>` : ''}
                  </div>`
               : '')
@@ -425,7 +426,7 @@
 
     google.script.run
       .withSuccessHandler((res) => {
-        const typeLabel = isConfirm ? "Richiesta di conferma 1-Click" : "Promemoria di ricordo";
+        const typeLabel = isConfirm ? "Richiesta di conferma" : "Promemoria di ricordo";
         const clientName = res && res.clientName ? res.clientName : "";
         const successMsg = clientName
           ? `✅ ${typeLabel} inviato a ${clientName}`
@@ -441,7 +442,7 @@
           activeBtn.style.opacity = "1";
           activeBtn.innerHTML = `<span class="material-symbols-outlined action-btn-icon">check</span><span>Inviato!</span>`;
           setTimeout(() => {
-            activeBtn.innerHTML = activeBtn.dataset.originalHtml || (isConfirm ? `<span class="material-symbols-outlined action-btn-icon">touch_app</span><span>1-Click Confirm</span>` : `<span class="material-symbols-outlined action-btn-icon">notifications</span><span>Ricordo</span>`);
+            activeBtn.innerHTML = activeBtn.dataset.originalHtml || (isConfirm ? `<span class="material-symbols-outlined action-btn-icon">touch_app</span><span>Chiedi conferma</span>` : `<span class="material-symbols-outlined action-btn-icon">notifications</span><span>Ricorda</span>`);
           }, 2000);
         }
         if (otherBtn) {
@@ -455,7 +456,7 @@
         if (activeBtn) {
           activeBtn.disabled = false;
           activeBtn.style.opacity = "1";
-          activeBtn.innerHTML = activeBtn.dataset.originalHtml || (isConfirm ? `<span class="material-symbols-outlined action-btn-icon">touch_app</span><span>1-Click Confirm</span>` : `<span class="material-symbols-outlined action-btn-icon">notifications</span><span>Ricordo</span>`);
+          activeBtn.innerHTML = activeBtn.dataset.originalHtml || (isConfirm ? `<span class="material-symbols-outlined action-btn-icon">touch_app</span><span>Chiedi conferma</span>` : `<span class="material-symbols-outlined action-btn-icon">notifications</span><span>Ricorda</span>`);
         }
         if (otherBtn) {
           otherBtn.disabled = false;
@@ -699,7 +700,7 @@
       }
               ${
                 visit.notes
-                  ? `<div style="font-size: 12px; color: var(--google-gray-5); margin-top: 4px;">${escapeHtml(visit.notes)}</div>`
+                  ? `<div style="font-size: 12px; color: var(--gray-5); margin-top: 4px;">${escapeHtml(visit.notes)}</div>`
                   : ""
               }
             </li>

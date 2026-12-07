@@ -5,7 +5,7 @@
 [![Google Contacts](https://img.shields.io/badge/Google%20Contacts-4285F4?style=flat&logo=googlecontacts&logoColor=white)](https://contacts.google.com/)
 [![Google Sheets](https://img.shields.io/badge/Google%20Sheets-34A853?style=flat&logo=googlesheets&logoColor=white)](https://workspace.google.com/products/sheets/)
 [![WAHA](https://img.shields.io/badge/WAHA-WhatsApp%20HTTP%20API-25D366?style=flat&logo=whatsapp&logoColor=white)](https://waha.devlike.pro/)
-[![Tests](https://img.shields.io/badge/tests-223%20passed-2ea44f?style=flat&logo=node.js&logoColor=white)](tests/apps-script)
+[![Tests](https://img.shields.io/badge/tests-225%20passed-2ea44f?style=flat&logo=node.js&logoColor=white)](tests/apps-script)
 [![License: MIT](https://img.shields.io/badge/license-MIT-informational?style=flat)](LICENSE)
 
 A Google Apps Script automation that connects **Google Calendar**, **Google Contacts**, and **Google Sheets** to a self-hosted [WAHA](https://waha.devlike.pro/) (WhatsApp HTTP API) instance.
@@ -91,7 +91,7 @@ This project integrates directly with your **Google Contacts** address book via 
 - **Anti-replay locking:** Tokens are single-use. Once an appointment is confirmed or flagged, the page informs the client that changes require calling directly.
 - **Privacy & security:** The web app strictly separates client confirmation views (`?token=<token>`) from the operator dashboard. Anonymous visits to the dashboard root return an access denied page unless authenticated as the owner account or using the admin secret. Server functions enforce the same check.
 - **Operational alerts via Gotify:** Optional notifications for consecutive sync errors, high quota consumption (>80%), or appointments missing phone numbers.
-- **Comprehensive test suite:** 223 unit and integration tests written with Node's native test runner (`node:test`), mocking Google Apps Script services (SpreadsheetApp, CalendarApp, CacheService, PropertiesService, People API).
+- **Comprehensive test suite:** 225 unit and integration tests written with Node's native test runner (`node:test`), mocking Google Apps Script services (SpreadsheetApp, CalendarApp, CacheService, PropertiesService, People API).
 
 ---
 

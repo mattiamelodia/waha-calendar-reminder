@@ -125,3 +125,20 @@ test('storage not available: the dashboard works online', () => {
   page.calls[0].ok([APP]);
   assert.match(page.list(), /Mario Rossi/);
 });
+
+test('appointment card: the time stands alone and the buttons speak Italian', () => {
+  const page = open();
+  page.ctx.loadAppointments('tomorrow');
+  page.calls[0].ok([APP]);
+  assert.match(page.list(), /<div class="ora">11:00<\/div>/);
+  assert.doesNotMatch(page.list(), /alle 11:00|1-Click Confirm|>Ricordo</);
+  assert.match(page.list(), /<span>Chiedi conferma<\/span>/);
+  assert.match(page.list(), /<span>Ricorda<\/span>/);
+});
+
+test('navigation: the two sections have a written name and the gear a spoken one', () => {
+  const html = fs.readFileSync(path.join(__dirname, '../../apps-script/Page.html'), 'utf8');
+  assert.match(html, /<span>Agenda<\/span>/);
+  assert.match(html, /<span>Clienti<\/span>/);
+  assert.match(html, /id="open-settings-btn"[^>]*aria-label="Impostazioni"/);
+});
