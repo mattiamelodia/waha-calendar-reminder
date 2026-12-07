@@ -1145,12 +1145,18 @@
   .appointment-info strong { font-size: 17px; font-weight: 700; margin: 0; }
   .appointment-info div { font-size: 13px; }
   .action-area { grid-column: 1 / -1; margin-top: 14px; gap: 8px; }
-  .btn-actions-group { flex: 1 1 200px; flex-wrap: nowrap; }
+  .btn-actions-group { flex: 1 1 190px; flex-wrap: nowrap; }
   .btn-action-confirm, .btn-action-reminder { flex: 1; border-radius: 13px; padding: 11px 6px; box-shadow: none; font-weight: 700; }
   .btn-action-reminder { background: var(--coral-soft); color: var(--coral-ink); }
   .btn-action-reminder:hover { background: #ffe3da; box-shadow: none; }
+  /* Sui telefoni, senza le iconcine, pulsanti e spunta stanno su una riga. */
+  @media (max-width: 430px) {
+    .action-btn-icon { display: none; }
+    .checkbox-container { padding: 10px 8px; }
+  }
   .checkbox-container { background: var(--gray-1); border-radius: 13px; padding: 10px 12px; }
   li.sent-item .checkbox-container { background: #d8f0e5; }
+  @media (max-width: 430px) { #reminders-content .checkbox-container { padding: 10px 8px; } }
   .tab-content li.no-link { background: #fff; border: 1.5px dashed #f0ac98; }
   .loading, .empty-state, .error-feedback { padding: 28px 16px; }
 
