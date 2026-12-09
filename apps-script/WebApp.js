@@ -290,6 +290,7 @@ function getSalonSettings_() {
     salonName: props.getProperty(CONFIG_KEYS.SALON_NAME) || 'Appuntamenti',
     salonLogoUrl: props.getProperty(CONFIG_KEYS.SALON_LOGO_URL) || '',
     wahaSession: props.getProperty(CONFIG_KEYS.WAHA_SESSION) || 'default',
+    alertNumber: props.getProperty(CONFIG_KEYS.ALERT_NUMBER) || '',
     confirmationDays: parseInt(props.getProperty(CONFIG_KEYS.CONFIRMATION_DAYS_IN_ADVANCE) || '1', 10),
     confirmationLinksEnabled: getConfirmationLinksEnabled_(),
     finalReminderEnabled: (props.getProperty(CONFIG_KEYS.FINAL_REMINDER_ENABLED) || 'true') === 'true',
@@ -314,6 +315,14 @@ function saveSalonSettings_(settings) {
   }
   if (settings.wahaSession !== undefined) {
     props.setProperty(CONFIG_KEYS.WAHA_SESSION, String(settings.wahaSession).trim() || 'default');
+  }
+  if (settings.alertNumber !== undefined) {
+    const alertNumber = String(settings.alertNumber).trim();
+    props.setProperty(CONFIG_KEYS.ALERT_NUMBER, alertNumber);
+    // Chi scrive il numero si aspetta l'avviso: il controllo delle 8:30 si crea da sé, se manca.
+    if (alertNumber && !ScriptApp.getProjectTriggers().some((t) => t.getHandlerFunction() === 'checkTomorrowNumbers')) {
+      createAlertTrigger_();
+    }
   }
   if (settings.confirmationDays !== undefined) {
     props.setProperty(CONFIG_KEYS.CONFIRMATION_DAYS_IN_ADVANCE, String(settings.confirmationDays));

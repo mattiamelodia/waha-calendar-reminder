@@ -24,36 +24,67 @@ function nextFailStreak_(prev, ok) {
   return (Number(prev) || 0) + 1;
 }
 
+// Avvisa se domani o dopodomani qualcuno non ha un numero utilizzabile: quel cliente non riceverebbe il promemoria.
 function checkTomorrowNumbers(e) {
   assertOwner_(e);
-  const cacheSheet = getClientSheet_(CONFIG_KEYS.CACHED_APPOINTMENTS_SHEET_NAME);
-  const cacheData = cacheSheet.getDataRange().getDisplayValues();
+  const cacheData = getClientSheet_(CONFIG_KEYS.CACHED_APPOINTMENTS_SHEET_NAME).getDataRange().getDisplayValues();
 
-  if (cacheData.length <= 1) return;
+  const days = [['Domani', 'domani', 1], ['Dopodomani', 'dopodomani', 2]].map(([title, word, offset]) => {
+    const date = new Date();
+    date.setDate(date.getDate() + offset);
+    const dateStr = formatDate_(date, "yyyy-MM-dd");
+    const missing = cacheData.slice(1)
+      .filter((row) => row[CACHE_COL_DATE] === dateStr && !formatPhoneNumber_(row[CACHE_COL_PHONE]))
+      .sort((x, y) => String(x[CACHE_COL_TIME]).localeCompare(String(y[CACHE_COL_TIME])));
+    return { title, word, missing };
+  }).filter((day) => day.missing.length > 0);
 
-  const tomorrow = new Date();
-  tomorrow.setDate(tomorrow.getDate() + 1);
-  const tomorrowStr = formatDate_(tomorrow, "yyyy-MM-dd");
+  if (days.length === 0) return;
 
-  let missingCount = 0;
-  for (let i = 1; i < cacheData.length; i++) {
-    const row = cacheData[i];
-    const dateStr = row[CACHE_COL_DATE];
-    const phone = row[CACHE_COL_PHONE];
+  // Gotify (per chi gestisce il server) riceve solo i numeri; i nomi vanno a chi usa l'agenda.
+  const counts = days.map((d, i) => i === 0
+    ? `${d.missing.length} appuntamenti di ${d.word} senza numero`
+    : `${d.missing.length} di ${d.word}`).join(', ');
+  const sentNow = notifyOnce_("tomorrow_missing", "Promemoria Appuntamenti", `⚠️ ${counts}`, 6, 600);
+  if (!sentNow) return;
 
-    if (dateStr === tomorrowStr && (!phone || phone.trim() === '')) {
-      missingCount++;
-    }
+  const lines = days.map((d) =>
+    `${d.title}: ${d.missing.map((row) => `${row[CACHE_COL_NAME]} (${row[CACHE_COL_TIME]})`).join(', ')}`);
+  sendOperatorWhatsApp_(['⚠️ Appuntamenti senza numero', ...lines, 'Aggiungi il numero nei Contatti Google.'].join('\n'));
+}
+
+// WhatsApp al "numero per gli avvisi" delle Impostazioni. Se è quello che spedisce, arriva nella chat con se stessi.
+function sendOperatorWhatsApp_(text) {
+  const number = getConfig_(CONFIG_KEYS.ALERT_NUMBER, '');
+  if (!number) return;
+
+  const baseUrl = getConfig_(CONFIG_KEYS.WEBHOOK_URL, null);
+  const apiKey = getConfig_(CONFIG_KEYS.WEBHOOK_SECRET, null);
+  const phone = formatPhoneNumber_(number);
+  if (!phone || !baseUrl || !apiKey) {
+    Logger.log("[Alerts] Avviso WhatsApp non inviato: controlla il numero per gli avvisi e la configurazione di WAHA.");
+    return;
   }
 
-  if (missingCount > 0) {
-    notifyOnce_(
-      "tomorrow_missing",
-      "Promemoria Appuntamenti",
-      `⚠️ ${missingCount} appuntamenti di domani senza numero`,
-      6,
-      600
-    );
+  try {
+    const response = UrlFetchApp.fetch(`${baseUrl.replace(/\/$/, "")}/api/sendText`, {
+      method: 'post',
+      contentType: 'application/json',
+      headers: { 'X-Api-Key': apiKey },
+      payload: JSON.stringify({
+        chatId: `${phone}@c.us`,
+        text: text,
+        session: getConfig_(CONFIG_KEYS.WAHA_SESSION, 'default'),
+        linkPreview: false
+      }),
+      muteHttpExceptions: true
+    });
+    const code = response.getResponseCode();
+    if (code !== 200 && code !== 201) {
+      Logger.log(`[Alerts] Avviso WhatsApp rifiutato: HTTP ${code}: ${response.getContentText().substring(0, 100)}`);
+    }
+  } catch (err) {
+    Logger.log("[Alerts] Avviso WhatsApp non inviato: " + err.message);
   }
 }
 
@@ -91,6 +122,10 @@ function checkQuotaUsage_() {
 
 function setupAlertTriggers(e) {
   assertOwner_(e);
+  createAlertTrigger_();
+}
+
+function createAlertTrigger_() {
   Logger.log("Configurazione trigger per checkTomorrowNumbers (8:30)...");
   const triggers = ScriptApp.getProjectTriggers();
   for (const trigger of triggers) {

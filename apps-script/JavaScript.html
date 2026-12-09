@@ -923,6 +923,8 @@
     const tmplConfirm = document.getElementById("setting-template-confirmation");
     const tmplFinal = document.getElementById("setting-template-final");
     const sessionInput = document.getElementById("setting-waha-session");
+    const alertInput = document.getElementById("setting-alert-number");
+    if (alertInput) alertInput.value = settings.alertNumber || "";
 
     if (nameInput) nameInput.value = settings.salonName || "";
     if (logoInput) logoInput.value = settings.salonLogoUrl || "";
@@ -982,6 +984,7 @@
       salonName: document.getElementById("setting-salon-name").value,
       salonLogoUrl: document.getElementById("setting-salon-logo").value,
       wahaSession: wahaSessionEl ? wahaSessionEl.value.trim() || 'default' : 'default',
+      alertNumber: (document.getElementById("setting-alert-number")?.value || "").trim(),
       confirmationDays: confDays,
       confirmationLinksEnabled: confEnabled,
       finalReminderEnabled: document.getElementById("setting-final-enabled").checked,

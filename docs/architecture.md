@@ -86,7 +86,7 @@ Clienti senza numero rimossi dalla pulizia notturna.
 | `sendAutomaticReminders` | Ogni giorno alle 9:00 | N/A | Richiesta di conferma N giorni prima ed eventuale promemoria finale il giorno prima; salta `[SPOSTARE]` e `[ANNULLATO]` |
 | `cleanupSentStatusProperties` | Ogni giorno alle 3:00 (`nearMinute(0)`) | `20000 ms` | Rimozione dei segni "già inviato" degli appuntamenti passati o cancellati, archiviazione clienti orfani e verifica quota |
 | `removeUnregisteredAppointmentsYesterday` | Ogni giorno alle 3:30 (`nearMinute(30)`) | `20000 ms` | Pulizia appuntamenti del giorno prima per clienti non registrati |
-| `checkTomorrowNumbers` | Ogni giorno alle 8:30 (`nearMinute(30)`) | N/A | Controllo presenze numeri di domani e avviso Gotify se mancanti |
+| `checkTomorrowNumbers` | Ogni giorno alle 8:30 (`nearMinute(30)`) | N/A | Controllo dei numeri di domani e dopodomani: avviso Gotify (conteggi) e WhatsApp a `ALERT_NUMBER` (nomi) |
 | `adminCall` → `forceSyncAndUpdatePhones_` | Manuale da UI WebApp | `30000 ms` | Sincronizzazione forzata richiesta dall'utente da browser |
 
 ---
@@ -118,6 +118,7 @@ Tutte le impostazioni sono conservate nelle Script Properties del progetto Googl
 | `WEBAPP_URL` | URL della web app usato nei link | Rilevato in automatico |
 | `ICON_URL` | URL HTTPS del PNG usato come icona della dashboard | Vuoto |
 | `ADMIN_SECRET` | Accesso alla dashboard con `?admin=` | Generato da `setup()` |
+| `ALERT_NUMBER` | Numero WhatsApp che riceve l'avviso dei clienti senza numero | Vuoto = nessun avviso |
 | `TEST_NUMBER` | Numero di test per `sendTestMessage` | Es. `393471234567` |
 | `PHONE_RETRY_MINUTES` | Intervallo minimo (in minuti) tra retry di ricerca numeri vuoti | Default `10` |
 | `QUOTA_MINUTES` | Limite massimo stimato di minuti trigger al giorno | Default `90` (account consumer gratuiti) |
@@ -153,7 +154,7 @@ Nelle Proprietà dello script viene salvata una voce per ogni giorno con formato
 ### Avvisi automatici su Gotify
 - **Sync ferma:** se la sincronizzazione fallisce per 3 esecuzioni consecutive, viene inviato un alert Gotify a priorità 8. Al ripristino viene inviato un messaggio di conferma.
 - **Quota vicina al limite:** alle ore 3:00, `checkQuotaUsage_` calcola la percentuale di utilizzo della quota del giorno precedente. Se supera l'80%, invia un alert Gotify a priorità 7.
-- **Numeri mancanti:** alle 8:30, `checkTomorrowNumbers` avvisa se per domani ci sono appuntamenti senza numero di telefono.
+- **Numeri mancanti:** alle 8:30, `checkTomorrowNumbers` avvisa se domani o dopodomani ci sono appuntamenti senza un numero valido. Gotify riceve i conteggi; se `ALERT_NUMBER` è impostato (Impostazioni → Numero per gli avvisi), quel numero riceve un WhatsApp con nomi e orari. Salvando il numero, il trigger viene creato se manca.
 
 ### Cosa fare se la quota si esaurisce
 1. Verificare su Gotify o nelle Esecuzioni di Apps Script quale funzione sta consumando tempo.
